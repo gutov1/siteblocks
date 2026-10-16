@@ -33,6 +33,11 @@ export function siteCss(theme: SiteTheme, blocks?: Block[]): string {
   return `${themeCss(theme)}\n${BASE_CSS.trim()}\n${blockCss}\n`;
 }
 
+/** Стили всех блоков без переменных темы — подключаются в редакторе один раз для всех холстов и миниатюр. */
+export function blocksCss(): string {
+  return `${BASE_CSS.trim()}\n${BLOCKS.map((d) => d.css.trim()).join("\n")}\n`;
+}
+
 /** HTML одного блока; скрытые для устройства блоки получают служебный класс (FR5-2). */
 export function renderBlock(block: Block, ctx: RenderContext): string {
   const def = getBlockDef(block.type);

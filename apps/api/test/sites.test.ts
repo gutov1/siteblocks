@@ -99,3 +99,26 @@ describe("страницы", () => {
     expect((await api(cookie, "PATCH", url, { seo: { title: "x".repeat(71) } })).statusCode).toBe(400);
   });
 });
+
+describe("шаблоны (UC-2)", () => {
+  it("создает многостраничный сайт из шаблона и не дает бесплатному тарифу премиум-шаблон", async () => {
+    const { TEMPLATES } = await import("../prisma/templates.js");
+    for (const t of TEMPLATES) {
+      await prisma.template.create({ data: { name: t.name, category: t.category, isPremium: t.isPremium, content: t.content as object } });
+    }
+    const cookie = await userCookie();
+    const list = (await api(cookie, "GET", "/api/templates")).json().templates;
+    expect(list.length).toBe(TEMPLATES.length);
+
+    const salon = list.find((t: { name: string }) => t.name === "Салон красоты");
+    const site = (await api(cookie, "POST", "/api/sites", { name: "Мой салон", templateId: salon.id })).json().site;
+    expect(site.pages.map((p: { slug: string }) => p.slug)).toEqual(["index", "uslugi"]);
+    expect(site.settings.theme.primary).toBe("#c2255c");
+
+    const premium = list.find((t: { isPremium: boolean }) => t.isPremium);
+    await api(cookie, "DELETE", `/api/sites/${site.id}`);
+    const denied = await api(cookie, "POST", "/api/sites", { name: "Портфолио", templateId: premium.id });
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json().code).toBe("PREMIUM_TEMPLATE");
+  });
+});

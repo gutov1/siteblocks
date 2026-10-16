@@ -34,9 +34,25 @@ export function normalizeTheme(raw: unknown): SiteTheme {
   };
 }
 
+/** CSS-переменные темы в виде объекта (удобно для привязки [style] в Angular). */
+export function themeVars(theme: SiteTheme): Record<string, string> {
+  return {
+    "--sb-primary": theme.primary,
+    "--sb-text": theme.text,
+    "--sb-bg": theme.background,
+    "--sb-surface": theme.surface,
+    "--sb-radius": `${theme.radius}px`,
+    "--sb-section": SPACING[theme.spacing],
+    "--sb-font": FONT_STACKS[theme.font].stack,
+  };
+}
+
 /** CSS-переменные темы. Все блоки берут цвета, шрифт и отступы только отсюда. */
 export function themeCss(theme: SiteTheme): string {
-  return `.sb-site{--sb-primary:${theme.primary};--sb-text:${theme.text};--sb-bg:${theme.background};--sb-surface:${theme.surface};--sb-radius:${theme.radius}px;--sb-section:${SPACING[theme.spacing]};--sb-font:${FONT_STACKS[theme.font].stack};}`;
+  const vars = Object.entries(themeVars(theme))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";");
+  return `.sb-site{${vars}}`;
 }
 
 function luminance(hex: string): number {

@@ -1,4 +1,6 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
 import { ZodError } from "zod";
 import type { PrismaClient } from "@prisma/client";
 import type { Env } from "./env.js";
@@ -9,6 +11,11 @@ import { HttpError } from "./lib/errors.js";
 import { sitesRoutes } from "./modules/sites/routes.js";
 import { createSitesService } from "./modules/sites/service.js";
 import { templatesRoutes } from "./modules/templates/routes.js";
+import { uploadsRoutes, MAX_UPLOAD_BYTES } from "./modules/uploads/routes.js";
+import { publishRoutes } from "./modules/publish/routes.js";
+import { createPublishService } from "./modules/publish/service.js";
+import siteHosting from "./plugins/site-hosting.js";
+import { Storage } from "./lib/storage.js";
 
 export interface AppDeps {
   env: Env;
@@ -17,7 +24,9 @@ export interface AppDeps {
 }
 
 export async function buildApp({ env, prisma, logger = false }: AppDeps) {
-  const app = Fastify({ logger });
+  const app = Fastify({ logger, trustProxy: true });
+  const storage = new Storage(env.STORAGE_DIR);
+  await storage.ensure();
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
@@ -37,6 +46,18 @@ export async function buildApp({ env, prisma, logger = false }: AppDeps) {
   });
 
   await app.register(authPlugin, { secret: env.JWT_SECRET });
+  await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+  // хостинг опубликованных сайтов по заголовку Host — регистрируется до маршрутов API
+  await app.register(siteHosting, { prisma, env, storage });
+  // загруженные изображения: имена файлов случайные и не меняются, поэтому кэшируем надолго
+  await app.register(fastifyStatic, {
+    root: storage.uploadsDir,
+    prefix: "/uploads/",
+    decorateReply: false,
+    maxAge: "30d",
+    immutable: true,
+    index: false,
+  });
 
   app.get("/api/health", async () => ({ status: "ok" }));
 
@@ -49,6 +70,9 @@ export async function buildApp({ env, prisma, logger = false }: AppDeps) {
   const sites = createSitesService(prisma);
   await app.register(sitesRoutes, { prefix: "/api/sites", sites });
   await app.register(templatesRoutes, { prefix: "/api/templates", prisma });
+  await app.register(uploadsRoutes, { prefix: "/api/uploads", storage });
+  const publish = createPublishService({ prisma, env, storage, sites });
+  await app.register(publishRoutes, { prefix: "/api/sites", publish });
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();

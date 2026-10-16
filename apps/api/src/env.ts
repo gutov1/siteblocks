@@ -6,6 +6,14 @@ const EnvSchema = z.object({
   JWT_SECRET: z.string().min(16, "JWT_SECRET должен быть не короче 16 символов"),
   PORT: z.coerce.number().int().default(3000),
   SITES_BASE_DOMAIN: z.string().default("localhost"),
+  /** Публичный адрес API: на него отправляют заявки формы опубликованных и экспортированных сайтов */
+  PUBLIC_API_URL: z.string().url().default("http://localhost:3000"),
+  /** Протокол опубликованных сайтов (локально http, в интернете https) */
+  SITES_PROTOCOL: z.enum(["http", "https"]).default("http"),
+  /** Порт, который добавляется к адресу сайта локально (в интернете пусто) */
+  SITES_PORT: z.string().default("3000"),
+  /** Папка для файлов: загрузки, опубликованные сайты, архивы экспорта */
+  STORAGE_DIR: z.string().default("storage"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
