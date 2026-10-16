@@ -11,7 +11,7 @@
 
 ```
 apps/api      сервер: Node.js + Fastify + Prisma (PostgreSQL)
-apps/web      интерфейс: React + TypeScript + Vite
+apps/web      интерфейс: Angular 22 (standalone-компоненты, сигналы, Angular CDK)
 packages/     общие пакеты (описания блоков и генератор HTML — этап 2)
 ```
 

@@ -1,3 +1,4 @@
+/* Глобальные стили интерфейса платформы (не путать со стилями сайтов пользователей из packages/blocks). */
 :root {
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -23,7 +24,6 @@ h2 { font-size: 18px; }
 a { color: var(--primary); }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
-.center-screen { display: grid; place-items: center; min-height: 100vh; color: var(--muted); }
 
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
 .brand-mark { color: var(--primary); font-size: 22px; }
@@ -49,11 +49,15 @@ a { color: var(--primary); }
 
 .field { margin-bottom: 14px; }
 .field label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
-.field input {
+.field input, .field textarea, .field select {
   width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit;
+  background: var(--surface);
 }
-.field input:focus { outline: 2px solid var(--primary); outline-offset: -1px; border-color: var(--primary); }
-.field input[aria-invalid="true"] { border-color: var(--danger); }
+.field input:focus, .field textarea:focus, .field select:focus {
+  outline: 2px solid var(--primary); outline-offset: -1px; border-color: var(--primary);
+}
+/* ng-invalid и ng-touched Angular добавляет к полям формы сам */
+.field input.ng-invalid.ng-touched { border-color: var(--danger); }
 .field-error, .form-error { color: var(--danger); font-size: 13px; margin-top: 4px; }
 .form-error { margin: 8px 0; }
 .checkbox { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 4px 0 8px; }

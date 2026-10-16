@@ -1,0 +1,44 @@
+<app-auth-layout title="Регистрация" subtitle="Создайте аккаунт — первый сайт на тарифе «Старт» бесплатно">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="name">Имя</label>
+      <input id="name" formControlName="name" autocomplete="name" />
+    </div>
+
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" formControlName="email" autocomplete="email" />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <div class="field-error">Введите корректный e-mail</div>
+      } @else if (serverFields()['email']) {
+        <div class="field-error">{{ serverFields()['email'] }}</div>
+      }
+    </div>
+
+    <div class="field">
+      <label for="password">Пароль (не короче 8 символов, буквы и цифры)</label>
+      <input id="password" type="password" formControlName="password" autocomplete="new-password" />
+      @if (passwordError(); as message) {
+        <div class="field-error">{{ message }}</div>
+      }
+    </div>
+
+    <label class="checkbox">
+      <input type="checkbox" formControlName="consent" />
+      <span>Я даю согласие на обработку персональных данных</span>
+    </label>
+    @if (form.controls.consent.touched && form.controls.consent.invalid) {
+      <div class="field-error">Необходимо согласие на обработку персональных данных</div>
+    }
+
+    @if (error()) {
+      <div class="form-error" role="alert">{{ error() }}</div>
+    }
+
+    <button class="btn btn-primary btn-block" type="submit" [disabled]="busy()">
+      {{ busy() ? 'Создаем аккаунт…' : 'Зарегистрироваться' }}
+    </button>
+  </form>
+
+  <p class="muted small">Уже есть аккаунт? <a routerLink="/login">Войти</a></p>
+</app-auth-layout>

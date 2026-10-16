@@ -1,0 +1,26 @@
+@if (user(); as u) {
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">▦</span> SiteBlocks</div>
+      <div class="topbar-right">
+        <span class="plan-badge">Тариф «{{ u.plan.name }}»</span>
+        <span class="muted">{{ u.name || u.email }}</span>
+        <button class="btn btn-ghost" type="button" (click)="logout()">Выйти</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <h1>Мои сайты</h1>
+        <button class="btn btn-primary" type="button" disabled title="Появится на этапе 2">+ Создать сайт</button>
+      </div>
+      <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">▦</div>
+        <h2>У вас пока нет сайтов</h2>
+        <p class="muted">
+          Создайте первый сайт из шаблона и соберите его из блоков. На вашем тарифе доступно сайтов: {{ siteLimit() }}.
+        </p>
+      </div>
+    </main>
+  </div>
+}
