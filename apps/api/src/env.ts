@@ -1,0 +1,20 @@
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(16, "JWT_SECRET должен быть не короче 16 символов"),
+  PORT: z.coerce.number().int().default(3000),
+  SITES_BASE_DOMAIN: z.string().default("localhost"),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const details = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Некорректные переменные окружения: ${details}`);
+  }
+  return parsed.data;
+}

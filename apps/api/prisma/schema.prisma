@@ -1,0 +1,222 @@
+// Логическая модель данных SiteBlocks (ТЗ, п. 2.5.1; ЛР4, рисунок 2).
+// Структура страницы хранится как дерево блоков в JSONB (pages.content),
+// поэтому новые типы блоков добавляются без изменения схемы (MNT-2).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  unconfirmed
+  active
+  blocked
+}
+
+enum SubscriptionStatus {
+  active
+  expired
+  canceled
+}
+
+enum PaymentStatus {
+  created
+  paid
+  declined
+  refunded
+}
+
+enum SiteStatus {
+  draft
+  published
+  unpublished
+  deleted
+}
+
+enum DnsStatus {
+  pending
+  verified
+  failed
+}
+
+enum SslStatus {
+  none
+  issuing
+  active
+  failed
+}
+
+enum ExportStatus {
+  queued
+  running
+  ready
+  failed
+}
+
+model User {
+  id             String         @id @default(uuid()) @db.Uuid
+  email          String         @unique @db.VarChar(254)
+  passwordHash   String         @map("password_hash") @db.VarChar(255)
+  name           String?        @db.VarChar(100)
+  status         UserStatus     @default(active)
+  failedLogins   Int            @default(0) @map("failed_logins")
+  lockedUntil    DateTime?      @map("locked_until") @db.Timestamptz
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  subscriptions  Subscription[]
+  sites          Site[]
+
+  @@map("users")
+}
+
+model Plan {
+  id            String         @id @default(uuid()) @db.Uuid
+  code          String         @unique @db.VarChar(20)
+  name          String         @db.VarChar(50)
+  priceMonth    Decimal        @map("price_month") @db.Decimal(10, 2)
+  maxSites      Int?           @map("max_sites")
+  customDomain  Boolean        @map("custom_domain")
+  exportAllowed Boolean        @map("export_allowed")
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  planId    String             @map("plan_id") @db.Uuid
+  status    SubscriptionStatus @default(active)
+  startedAt DateTime           @default(now()) @map("started_at") @db.Timestamptz
+  expiresAt DateTime?          @map("expires_at") @db.Timestamptz
+  autoRenew Boolean            @default(false) @map("auto_renew")
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      Plan               @relation(fields: [planId], references: [id])
+  payments  Payment[]
+
+  @@index([userId, status])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  subscriptionId    String        @map("subscription_id") @db.Uuid
+  amount            Decimal       @db.Decimal(10, 2)
+  status            PaymentStatus @default(created)
+  providerPaymentId String?       @unique @map("provider_payment_id") @db.VarChar(64)
+  paidAt            DateTime?     @map("paid_at") @db.Timestamptz
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  subscription      Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Template {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @db.VarChar(100)
+  category   String   @db.VarChar(100)
+  content    Json
+  previewUrl String?  @map("preview_url") @db.VarChar(500)
+  isPremium  Boolean  @default(false) @map("is_premium")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  sites      Site[]
+
+  @@map("templates")
+}
+
+model Site {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  templateId  String?          @map("template_id") @db.Uuid
+  name        String           @db.VarChar(100)
+  subdomain   String           @unique @db.VarChar(63)
+  status      SiteStatus       @default(draft)
+  settings    Json             @default("{}")
+  publishedAt DateTime?        @map("published_at") @db.Timestamptz
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template    Template?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  pages       Page[]
+  versions    SiteVersion[]
+  domains     Domain[]
+  submissions FormSubmission[]
+  exportJobs  ExportJob[]
+
+  @@index([userId])
+  @@map("sites")
+}
+
+model Page {
+  id          String           @id @default(uuid()) @db.Uuid
+  siteId      String           @map("site_id") @db.Uuid
+  title       String           @db.VarChar(255)
+  slug        String           @db.VarChar(255)
+  sortOrder   Int              @default(0) @map("sort_order")
+  content     Json             @default("[]")
+  seo         Json?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  site        Site             @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  submissions FormSubmission[]
+
+  @@unique([siteId, slug])
+  @@map("pages")
+}
+
+model SiteVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  siteId      String   @map("site_id") @db.Uuid
+  number      Int
+  snapshot    Json
+  isPublished Boolean  @default(false) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, number])
+  @@map("site_versions")
+}
+
+model Domain {
+  id           String    @id @default(uuid()) @db.Uuid
+  siteId       String    @map("site_id") @db.Uuid
+  hostname     String    @unique @db.VarChar(253)
+  dnsStatus    DnsStatus @default(pending) @map("dns_status")
+  sslStatus    SslStatus @default(none) @map("ssl_status")
+  sslExpiresAt DateTime? @map("ssl_expires_at") @db.Timestamptz
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  site         Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@map("domains")
+}
+
+model FormSubmission {
+  id          String   @id @default(uuid()) @db.Uuid
+  siteId      String   @map("site_id") @db.Uuid
+  pageId      String?  @map("page_id") @db.Uuid
+  formBlockId String   @map("form_block_id") @db.VarChar(36)
+  data        Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  page        Page?    @relation(fields: [pageId], references: [id], onDelete: SetNull)
+
+  @@index([siteId, createdAt])
+  @@map("form_submissions")
+}
+
+model ExportJob {
+  id               String       @id @default(uuid()) @db.Uuid
+  siteId           String       @map("site_id") @db.Uuid
+  status           ExportStatus @default(queued)
+  archiveUrl       String?      @map("archive_url") @db.VarChar(500)
+  validationReport Json?        @map("validation_report")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  site             Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@map("export_jobs")
+}
