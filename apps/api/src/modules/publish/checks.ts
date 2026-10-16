@@ -61,8 +61,10 @@ export function checkSite(pages: CheckPage[]): PublishCheck[] {
         if (field.kind !== "url" || !v) continue;
         if (v === "#") {
           checks.push({ level: "warning", page: name, message: `в блоке «${def.title}» есть ссылка-заглушка «#»` });
-        } else if (v.startsWith("#") && !anchors.has(v.slice(1))) {
-          checks.push({ level: "warning", page: name, message: `ссылка «${v}» в блоке «${def.title}» ведет на несуществующий раздел` });
+        } else if (v.startsWith("#")) {
+          if (!anchors.has(v.slice(1))) {
+            checks.push({ level: "warning", page: name, message: `ссылка «${v}» в блоке «${def.title}» ведет на несуществующий раздел` });
+          }
         } else if (v.startsWith("/") && !v.startsWith("/uploads/")) {
           const slug = v.replace(/^\/+|\/+$/g, "").split(/[#?]/)[0] || "index";
           if (!slugs.has(slug)) {

@@ -28,7 +28,10 @@ export class SitesApi {
     return firstValueFrom(this.http.get<{ site: SiteDetail }>(`/api/sites/${siteId}`)).then((r) => r.site);
   }
 
-  update(siteId: string, data: { name?: string; theme?: SiteTheme }): Promise<void> {
+  update(
+    siteId: string,
+    data: { name?: string; theme?: SiteTheme; notifications?: { email?: string; telegramChatId?: string } },
+  ): Promise<void> {
     return firstValueFrom(this.http.patch(`/api/sites/${siteId}`, data)).then(() => undefined);
   }
 

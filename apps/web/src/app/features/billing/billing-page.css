@@ -1,0 +1,16 @@
+.period { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
+.period button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; }
+.period button.on { background: var(--primary); color: #fff; }
+.period span { font-size: 12px; font-weight: 700; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0 32px; }
+.plan { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; }
+.plan.featured { border-color: #b8c4f2; box-shadow: 0 0 0 3px #edf2ff; }
+.plan.current { border-color: var(--primary); }
+.plan h2 { margin: 0 0 8px; }
+.price { font-size: 28px; font-weight: 700; margin-bottom: 12px; }
+.price small { font-size: 15px; font-weight: 500; color: var(--muted); }
+.price .small { font-size: 13px; font-weight: 400; }
+.plan ul { padding-left: 18px; margin: 0 0 20px; flex: 1; font-size: 14px; display: grid; gap: 6px; }
+.history { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }

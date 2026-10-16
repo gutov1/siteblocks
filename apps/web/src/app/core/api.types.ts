@@ -60,7 +60,10 @@ export interface SiteDetail {
   status: SiteStatus;
   publishedAt: string | null;
   updatedAt: string;
-  settings: { theme: import('@siteblocks/blocks').SiteTheme };
+  settings: {
+    theme: import('@siteblocks/blocks').SiteTheme;
+    notifications?: { email?: string; telegramChatId?: string };
+  };
   pages: PageData[];
 }
 

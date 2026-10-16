@@ -30,6 +30,7 @@
       </div>
 
       <div class="actions">
+        <a class="btn btn-ghost" [routerLink]="['/sites', site.id, 'settings']" title="Домен, экспорт, уведомления">Настройки</a>
         <button class="btn btn-ghost" type="button" (click)="versionsOpen.set(true)">Версии</button>
         @if (previewUrl(); as url) {
           <a class="btn btn-ghost" [href]="url" target="_blank" rel="noopener">Открыть сайт ↗</a>

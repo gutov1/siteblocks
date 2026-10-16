@@ -1,0 +1,152 @@
+@if (user(); as u) {
+  <div class="app-shell">
+    <app-topbar [user]="u" (logout)="logout()" />
+    <main class="content narrow">
+      <a class="back" routerLink="/">← Мои сайты</a>
+
+      @if (site(); as s) {
+        <div class="page-head">
+          <h1>Настройки сайта «{{ s.name }}»</h1>
+          <a class="btn btn-primary" [routerLink]="['/sites', s.id, 'edit']">Открыть редактор</a>
+        </div>
+
+        @if (message(); as m) {
+          <div class="msg" [class.ok]="m.ok" role="status">{{ m.text }}</div>
+        }
+
+        <!-- ---------------------------------------------------------------- основное -->
+        <section class="card">
+          <h2>Основное</h2>
+          <div class="row">
+            <div class="field grow">
+              <label for="site-name">Название сайта</label>
+              <input id="site-name" [(ngModel)]="name" maxlength="100" />
+            </div>
+            <button class="btn btn-ghost" type="button" [disabled]="busy()" (click)="saveName()">Сохранить</button>
+          </div>
+          <p class="muted">
+            Адрес на платформе: <a [href]="siteUrl()" target="_blank" rel="noopener">{{ siteUrl() }}</a>
+            @if (s.status === 'published') {
+              · опубликован {{ s.publishedAt | date: 'dd.MM.yyyy HH:mm' }}
+            } @else {
+              · не опубликован
+            }
+          </p>
+          @if (s.status === 'published') {
+            <button class="btn btn-ghost danger" type="button" [disabled]="busy()" (click)="unpublish()">Снять с публикации</button>
+          }
+        </section>
+
+        <!-- ---------------------------------------------------------------- домен -->
+        <section class="card">
+          <h2>Собственный домен</h2>
+          @if (!canDomain()) {
+            <p class="muted">Подключение собственного домена доступно на тарифах «Бизнес» и «Про». <a routerLink="/billing">Сменить тариф</a></p>
+          } @else {
+            @for (d of domains(); track d.id) {
+              <div class="domain">
+                <div class="domain-head">
+                  <strong>{{ d.hostname }}</strong>
+                  <span class="badge" [class]="'badge ' + d.dnsStatus">
+                    {{ d.dnsStatus === 'verified' ? 'подключен' : d.dnsStatus === 'pending' ? 'ожидает настройки DNS' : 'не подтвержден' }}
+                  </span>
+                  @if (d.dnsStatus === 'verified') {
+                    <span class="badge verified">SSL {{ d.sslStatus === 'active' ? 'активен' : 'выпускается' }}</span>
+                  }
+                  <span class="spacer"></span>
+                  @if (d.dnsStatus !== 'verified') {
+                    <button class="btn btn-primary small" type="button" [disabled]="busy()" (click)="checkDomain(d)">Проверить</button>
+                  }
+                  <button class="btn btn-ghost small danger" type="button" (click)="removeDomain(d)">Отключить</button>
+                </div>
+                @if (d.dnsStatus !== 'verified') {
+                  <p class="muted small">Добавьте у регистратора домена две DNS-записи и нажмите «Проверить»:</p>
+                  <table class="dns">
+                    <thead><tr><th>Тип</th><th>Имя</th><th>Значение</th><th></th></tr></thead>
+                    <tbody>
+                      <tr>
+                        <td>TXT</td><td><code>{{ d.instructions.txt.name }}</code></td><td><code>{{ d.instructions.txt.value }}</code></td>
+                        <td><button class="link" type="button" (click)="copy(d.instructions.txt.value)">копировать</button></td>
+                      </tr>
+                      <tr>
+                        <td>{{ d.instructions.target.type }}</td><td><code>{{ d.instructions.target.name }}</code></td><td><code>{{ d.instructions.target.value }}</code></td>
+                        <td><button class="link" type="button" (click)="copy(d.instructions.target.value)">копировать</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p class="muted small">Если запись еще не появилась, система будет проверять ее автоматически каждый час в течение 72 часов.</p>
+                } @else {
+                  <p class="muted small">
+                    Сайт открывается по адресу <a [href]="'https://' + d.hostname" target="_blank" rel="noopener">https://{{ d.hostname }}</a>.
+                    @if (d.sslExpiresAt) {
+                      Сертификат действует до {{ d.sslExpiresAt | date: 'dd.MM.yyyy' }} и продлевается автоматически.
+                    }
+                    @if (d.sslSimulated) {
+                      <em>(в локальной версии выпуск сертификата имитируется)</em>
+                    }
+                  </p>
+                }
+              </div>
+            }
+            <form class="row" (submit)="$event.preventDefault(); addDomain()">
+              <div class="field grow">
+                <label for="domain">Доменное имя</label>
+                <input id="domain" [(ngModel)]="newDomain" name="domain" placeholder="my-salon.ru" />
+              </div>
+              <button class="btn btn-primary" type="submit" [disabled]="busy() || !newDomain.trim()">Подключить</button>
+            </form>
+          }
+        </section>
+
+        <!-- ---------------------------------------------------------------- экспорт -->
+        <section class="card">
+          <h2>Экспорт HTML/CSS</h2>
+          <p class="muted">
+            ZIP-архив со страницами, стилями и изображениями. Его можно разместить на любом хостинге и свободно изменять.
+            Перед выгрузкой код проверяется на соответствие стандарту HTML5.
+          </p>
+          @if (!canExport()) {
+            <p class="muted">Экспорт доступен на тарифе «Про». <a routerLink="/billing">Сменить тариф</a></p>
+          } @else {
+            <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="startExport()">
+              {{ busy() ? 'Формируем архив…' : 'Сформировать архив' }}
+            </button>
+            @if (exportJob(); as job) {
+              <div class="export-result">
+                @if (job.validationReport; as r) {
+                  <p>
+                    Проверка кода: ошибок — <strong>{{ r.errors }}</strong>, предупреждений — <strong>{{ r.warnings }}</strong>
+                    (страниц: {{ r.pages.length }})
+                  </p>
+                }
+                @if (job.archiveUrl) {
+                  <a class="btn btn-ghost" [href]="job.archiveUrl">⬇ Скачать архив</a>
+                  <span class="muted small">Ссылка действует 7 дней.</span>
+                }
+              </div>
+            }
+          }
+        </section>
+
+        <!-- ---------------------------------------------------------------- уведомления -->
+        <section class="card">
+          <h2>Уведомления о заявках</h2>
+          <form (submit)="$event.preventDefault(); saveNotifications()">
+            <div class="field">
+              <label for="ne">E-mail для заявок</label>
+              <input id="ne" type="email" [(ngModel)]="notifyEmail" name="ne" [placeholder]="u.email" />
+            </div>
+            <div class="field">
+              <label for="nt">ID чата Telegram (тарифы «Бизнес» и «Про»)</label>
+              <input id="nt" [(ngModel)]="notifyTelegram" name="nt" placeholder="например, 123456789" [disabled]="u.plan.code === 'start'" />
+            </div>
+            <button class="btn btn-ghost" type="submit" [disabled]="busy()">Сохранить</button>
+            <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'submissions']">Открыть заявки</a>
+          </form>
+        </section>
+      } @else {
+        <p class="muted">Загрузка…</p>
+      }
+    </main>
+  </div>
+}

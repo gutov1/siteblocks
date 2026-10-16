@@ -39,6 +39,12 @@ export class AuthService {
     return this.initialCheck;
   }
 
+  /** Перечитать пользователя с сервера (например, после смены тарифа). */
+  async refresh(): Promise<void> {
+    const res = await firstValueFrom(this.http.get<{ user: User }>('/api/auth/me'));
+    this.user.set(res.user);
+  }
+
   async login(email: string, password: string): Promise<void> {
     const res = await firstValueFrom(this.http.post<{ user: User }>('/api/auth/login', { email, password }));
     this.user.set(res.user);

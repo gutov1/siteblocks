@@ -19,6 +19,30 @@ export const routes: Routes = [
     title: 'Редактор — SiteBlocks',
   },
   {
+    path: 'sites/:siteId/settings',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/site-settings/site-settings-page').then((m) => m.SiteSettingsPage),
+    title: 'Настройки сайта — SiteBlocks',
+  },
+  {
+    path: 'sites/:siteId/submissions',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/submissions/submissions-page').then((m) => m.SubmissionsPage),
+    title: 'Заявки — SiteBlocks',
+  },
+  {
+    path: 'billing',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/billing/billing-page').then((m) => m.BillingPage),
+    title: 'Тарифы — SiteBlocks',
+  },
+  {
+    path: 'billing/checkout/:paymentId',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/billing/checkout-page').then((m) => m.CheckoutPage),
+    title: 'Оплата — SiteBlocks',
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),
