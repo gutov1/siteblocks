@@ -1,18 +1,14 @@
 import argon2 from "argon2";
 import type { PrismaClient } from "@prisma/client";
+import { HttpError } from "../../lib/errors.js";
+import { getActivePlan } from "../../lib/plans.js";
 
 /** SEC-2: после 5 неудачных попыток входа учетная запись блокируется на 15 минут. */
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
 
-export class AuthError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+/** Ошибки авторизации — частный случай HttpError. */
+export class AuthError extends HttpError {}
 
 export interface PublicUser {
   id: string;
@@ -23,14 +19,8 @@ export interface PublicUser {
 
 export function createAuthService(prisma: PrismaClient) {
   async function toPublicUser(userId: string): Promise<PublicUser> {
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      include: {
-        subscriptions: { where: { status: "active" }, include: { plan: true }, orderBy: { startedAt: "desc" }, take: 1 },
-      },
-    });
-    const plan = user.subscriptions[0]?.plan;
-    if (!plan) throw new AuthError(500, "У пользователя нет активного тарифа");
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const plan = await getActivePlan(prisma, userId);
     return {
       id: user.id,
       email: user.email,

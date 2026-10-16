@@ -4,7 +4,11 @@ import type { PrismaClient } from "@prisma/client";
 import type { Env } from "./env.js";
 import authPlugin from "./plugins/auth.js";
 import { authRoutes } from "./modules/auth/routes.js";
-import { AuthError, createAuthService } from "./modules/auth/service.js";
+import { createAuthService } from "./modules/auth/service.js";
+import { HttpError } from "./lib/errors.js";
+import { sitesRoutes } from "./modules/sites/routes.js";
+import { createSitesService } from "./modules/sites/service.js";
+import { templatesRoutes } from "./modules/templates/routes.js";
 
 export interface AppDeps {
   env: Env;
@@ -24,8 +28,8 @@ export async function buildApp({ env, prisma, logger = false }: AppDeps) {
       }
       return reply.code(400).send({ error: "Ошибка в данных запроса", fields });
     }
-    if (error instanceof AuthError) {
-      return reply.code(error.status).send({ error: error.message });
+    if (error instanceof HttpError) {
+      return reply.code(error.status).send({ error: error.message, ...(error.code ? { code: error.code } : {}) });
     }
     request.log.error(error);
     const status = (error as { statusCode?: number }).statusCode ?? 500;
@@ -41,6 +45,10 @@ export async function buildApp({ env, prisma, logger = false }: AppDeps) {
     auth: createAuthService(prisma),
     secureCookies: env.NODE_ENV === "production",
   });
+
+  const sites = createSitesService(prisma);
+  await app.register(sitesRoutes, { prefix: "/api/sites", sites });
+  await app.register(templatesRoutes, { prefix: "/api/templates", prisma });
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();
