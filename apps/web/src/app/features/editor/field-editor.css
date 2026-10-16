@@ -1,0 +1,27 @@
+:host { display: block; }
+.fe { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; }
+.fe > span { font-weight: 600; color: #344054; }
+.fe input:not([type='checkbox']):not([type='color']), .fe textarea, .fe select {
+  width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; font: inherit; font-size: 14px;
+  background: var(--surface);
+}
+.fe textarea { resize: vertical; }
+.fe input[type='color'] { width: 48px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.fe :is(input, textarea, select):focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+.toggle { flex-direction: row; align-items: center; gap: 8px; }
+.toggle span { font-weight: 500; }
+
+.image-row { display: flex; gap: 8px; align-items: center; }
+.thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); flex: none; }
+.image-actions { display: flex; gap: 6px; }
+.small-btn { padding: 4px 10px; font-size: 12px; }
+
+.list .item { border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; margin-bottom: 6px; background: #fbfcfd; }
+.list .item[open] { padding-bottom: 4px; }
+.list summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 8px 0; font-weight: 600; }
+.item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-actions { display: flex; gap: 2px; }
+.item-actions button { border: 0; background: none; cursor: pointer; color: var(--muted); width: 22px; height: 22px; border-radius: 4px; }
+.item-actions button:hover:not(:disabled) { background: #eef1f6; color: var(--text); }
+.item-actions button:disabled { opacity: 0.3; }
+.add { align-self: flex-start; }

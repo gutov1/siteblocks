@@ -1,0 +1,63 @@
+<div class="scroller" cdkScrollable (click)="store.selectedId.set(null)">
+  <div class="frame" [class.device]="frameWidth() !== null" [style.width.px]="frameWidth()" (click)="$event.stopPropagation()">
+    <div class="sb-site list-wrap" [style]="vars()">
+      @if (indicatorTop() !== null) {
+        <!-- UI-2: место вставки перетаскиваемого блока -->
+        <div class="insert-line" [style.top.px]="indicatorTop()"><span>Вставить сюда</span></div>
+      }
+      <div
+        cdkDropList
+        id="canvas"
+        class="canvas-list"
+        [cdkDropListData]="store.blocks()"
+        [cdkDropListSortingDisabled]="true"
+        (cdkDropListDropped)="onDrop($event)"
+      >
+        @for (block of store.blocks(); track block.id; let i = $index; let last = $last) {
+          <div
+            class="cv-block"
+            cdkDrag
+            [cdkDragData]="block.id"
+            (cdkDragStarted)="store.dragging.set(true)"
+            (cdkDragEnded)="store.dragging.set(false)"
+            [class.selected]="store.selectedId() === block.id"
+            [class.hidden-mobile]="block.hidden?.mobile"
+          >
+            <div class="cv-toolbar" (click)="$event.stopPropagation()">
+              <button class="tb handle" type="button" cdkDragHandle title="Перетащить блок" aria-label="Перетащить блок">⠿</button>
+              <span class="tb-title">{{ title(block) }}</span>
+              <button class="tb" type="button" title="Выше" aria-label="Переместить выше" [disabled]="i === 0" (click)="store.selectedId.set(block.id); store.moveSelected(-1)">↑</button>
+              <button class="tb" type="button" title="Ниже" aria-label="Переместить ниже" [disabled]="last" (click)="store.selectedId.set(block.id); store.moveSelected(1)">↓</button>
+              <button class="tb" type="button" title="Копировать" aria-label="Копировать блок" (click)="store.duplicate(block.id)">⧉</button>
+              <button
+                class="tb"
+                type="button"
+                [class.on]="block.hidden?.mobile"
+                [title]="block.hidden?.mobile ? 'Показать на смартфоне' : 'Скрыть на смартфоне'"
+                aria-label="Скрыть на смартфоне"
+                (click)="store.toggleHidden(block.id, 'mobile')"
+              >📱</button>
+              <button class="tb danger" type="button" title="Удалить" aria-label="Удалить блок" (click)="store.remove(block.id)">✕</button>
+            </div>
+            @if (block.hidden?.mobile) {
+              <div class="hidden-badge">скрыт на смартфоне</div>
+            }
+            <div
+              class="cv-content"
+              [innerHTML]="html(block)"
+              (click)="onContentClick($event, block)"
+              (dblclick)="onContentDblClick($event, block)"
+            ></div>
+            <div *cdkDragPreview class="drag-chip">⠿ {{ title(block) }}</div>
+          </div>
+        } @empty {
+          <div class="empty">
+            <div class="empty-icon">▦</div>
+            <p>Перетащите сюда блок из панели слева<br />или кликните по нему</p>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+  <p class="hint">Двойной клик по тексту — редактировать прямо на странице. Ctrl/⌘+Z — отменить.</p>
+</div>

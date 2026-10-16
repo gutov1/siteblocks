@@ -1,0 +1,83 @@
+@let f = field();
+@switch (f.kind) {
+  @case ('textarea') {
+    <label class="fe">
+      <span>{{ f.label }}</span>
+      <textarea rows="3" [value]="str(value())" (input)="emit(inputValue($event))"></textarea>
+    </label>
+  }
+  @case ('select') {
+    <label class="fe">
+      <span>{{ f.label }}</span>
+      <select [value]="str(value())" (change)="emit(inputValue($event))">
+        @for (o of f.options; track o.value) {
+          <option [value]="o.value" [selected]="o.value === str(value())">{{ o.label }}</option>
+        }
+      </select>
+    </label>
+  }
+  @case ('toggle') {
+    <label class="fe toggle">
+      <input type="checkbox" [checked]="!!value()" (change)="emit(checked($event))" />
+      <span>{{ f.label }}</span>
+    </label>
+  }
+  @case ('color') {
+    <label class="fe">
+      <span>{{ f.label }}</span>
+      <input type="color" [value]="str(value()) || '#000000'" (input)="emit(inputValue($event))" />
+    </label>
+  }
+  @case ('image') {
+    <div class="fe">
+      <span>{{ f.label }}</span>
+      <div class="image-row">
+        @if (str(value())) {
+          <img class="thumb" [src]="str(value())" alt="" />
+        }
+        <input type="text" placeholder="https://… или загрузите файл" [value]="str(value())" (change)="emit(inputValue($event))" />
+      </div>
+      <div class="image-actions">
+        <label class="btn btn-ghost small-btn">
+          {{ uploading() ? 'Загрузка…' : 'Загрузить файл' }}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden (change)="upload($event)" />
+        </label>
+        @if (str(value())) {
+          <button class="btn btn-ghost small-btn" type="button" (click)="emit('')">Убрать</button>
+        }
+      </div>
+      @if (uploadError()) {
+        <div class="field-error">{{ uploadError() }}</div>
+      }
+    </div>
+  }
+  @case ('list') {
+    <div class="fe list">
+      <span>{{ f.label }}</span>
+      @for (item of items(); track $index; let i = $index; let first = $first; let last = $last) {
+        <details class="item" [open]="items().length <= 3">
+          <summary>
+            <span class="item-title">{{ str(item[f.itemFields?.[0]?.key ?? '']) || 'Элемент ' + (i + 1) }}</span>
+            <span class="item-actions">
+              <button type="button" title="Выше" [disabled]="first" (click)="$event.preventDefault(); moveItem(i, -1)">↑</button>
+              <button type="button" title="Ниже" [disabled]="last" (click)="$event.preventDefault(); moveItem(i, 1)">↓</button>
+              <button type="button" title="Удалить" (click)="$event.preventDefault(); removeItem(i)">✕</button>
+            </span>
+          </summary>
+          @for (sub of f.itemFields; track sub.key) {
+            <app-field-editor [field]="sub" [value]="item[sub.key]" [path]="path() + '.' + i + '.' + sub.key" (changed)="forward($event)" />
+          }
+        </details>
+      }
+      @if (canAdd()) {
+        <button class="btn btn-ghost small-btn add" type="button" (click)="addItem()">+ Добавить</button>
+      }
+    </div>
+  }
+  @default {
+    <label class="fe">
+      <span>{{ f.label }}</span>
+      <input [type]="f.kind === 'url' ? 'url' : 'text'" [placeholder]="f.placeholder ?? ''" [value]="str(value())" (input)="emit(inputValue($event))" />
+    </label>
+  }
+}

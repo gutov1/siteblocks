@@ -5,20 +5,20 @@
     "ng": "ng",
     "dev": "ng serve --proxy-config proxy.conf.json --port 5173",
     "build": "ng build",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "test": "ng test --watch=false"
+    "typecheck": "tsc -p tsconfig.app.json --noEmit"
   },
   "private": true,
   "dependencies": {
+    "@angular/cdk": "^22.2.3",
     "@angular/common": "^22.1.0",
     "@angular/compiler": "^22.1.0",
     "@angular/core": "^22.1.0",
     "@angular/forms": "^22.1.0",
     "@angular/platform-browser": "^22.1.0",
     "@angular/router": "^22.1.0",
+    "@siteblocks/blocks": "*",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "@angular/cdk": "^22.2.3"
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
     "@angular/build": "^22.1.7",

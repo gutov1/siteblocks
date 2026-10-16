@@ -1,26 +1,61 @@
 @if (user(); as u) {
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">▦</span> SiteBlocks</div>
-      <div class="topbar-right">
-        <span class="plan-badge">Тариф «{{ u.plan.name }}»</span>
-        <span class="muted">{{ u.name || u.email }}</span>
-        <button class="btn btn-ghost" type="button" (click)="logout()">Выйти</button>
-      </div>
-    </header>
+    <app-topbar [user]="u" (logout)="logout()" />
 
     <main class="content">
       <div class="page-head">
         <h1>Мои сайты</h1>
-        <button class="btn btn-primary" type="button" disabled title="Появится на этапе 2">+ Создать сайт</button>
+        <button class="btn btn-primary" type="button" (click)="creating.set(true)">+ Создать сайт</button>
       </div>
-      <div class="empty-state">
-        <div class="empty-icon" aria-hidden="true">▦</div>
-        <h2>У вас пока нет сайтов</h2>
-        <p class="muted">
-          Создайте первый сайт из шаблона и соберите его из блоков. На вашем тарифе доступно сайтов: {{ siteLimit() }}.
-        </p>
-      </div>
+
+      @if (error()) {
+        <div class="form-error" role="alert">{{ error() }}</div>
+      }
+
+      @if (sites(); as list) {
+        @if (list.length) {
+          <div class="sites">
+            @for (s of list; track s.id) {
+              <article class="site-card">
+                <a class="site-main" [routerLink]="['/sites', s.id, 'edit']">
+                  <div class="site-icon" aria-hidden="true">{{ s.name.charAt(0).toUpperCase() }}</div>
+                  <div>
+                    <h2>{{ s.name }}</h2>
+                    <div class="muted small">{{ s.subdomain }} · страниц: {{ s.pagesCount }}</div>
+                  </div>
+                </a>
+                <div class="site-meta">
+                  <span class="status" [class]="'status ' + s.status">{{ statusLabel[s.status] }}</span>
+                  <span class="muted small">изменен {{ s.updatedAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+                </div>
+                <div class="site-actions">
+                  <a class="btn btn-primary" [routerLink]="['/sites', s.id, 'edit']">Редактировать</a>
+                  @if (s.status === 'published') {
+                    <a class="btn btn-ghost" [href]="siteUrl(s.subdomain)" target="_blank" rel="noopener">Открыть сайт ↗</a>
+                  }
+                  <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'submissions']">Заявки</a>
+                  <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'settings']">Настройки</a>
+                  <button class="btn btn-ghost danger" type="button" (click)="remove(s)">Удалить</button>
+                </div>
+              </article>
+            }
+          </div>
+          <p class="muted small">На тарифе «{{ u.plan.name }}» доступно сайтов: {{ siteLimit() }}.</p>
+        } @else {
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">▦</div>
+            <h2>У вас пока нет сайтов</h2>
+            <p class="muted">Создайте первый сайт из шаблона и соберите его из блоков. На вашем тарифе доступно сайтов: {{ siteLimit() }}.</p>
+            <button class="btn btn-primary" type="button" (click)="creating.set(true)">Создать сайт</button>
+          </div>
+        }
+      } @else if (!error()) {
+        <p class="muted">Загрузка…</p>
+      }
     </main>
+
+    @if (creating()) {
+      <app-create-site-dialog [user]="u" (created)="onCreated($event)" (closed)="creating.set(false)" />
+    }
   </div>
 }

@@ -1,0 +1,91 @@
+@if (store.selected(); as block) {
+  @if (def(); as d) {
+    <div class="head">
+      <div>
+        <div class="kicker">Блок</div>
+        <h3>{{ d.title }}</h3>
+      </div>
+      <button class="icon-btn" type="button" title="Снять выделение" (click)="store.selectedId.set(null)">✕</button>
+    </div>
+    <div class="body">
+      <p class="muted small">{{ d.description }}</p>
+      @for (f of d.fields; track f.key) {
+        <app-field-editor [field]="f" [value]="props()[f.key]" [path]="f.key" (changed)="onField($event)" />
+      }
+      <div class="toggles">
+        <label><input type="checkbox" [checked]="!!block.hidden?.mobile" (change)="store.toggleHidden(block.id, 'mobile')" /> Скрыть на смартфоне</label>
+        <label><input type="checkbox" [checked]="!!block.hidden?.desktop" (change)="store.toggleHidden(block.id, 'desktop')" /> Скрыть на компьютере</label>
+      </div>
+      <div class="block-actions">
+        <button class="btn btn-ghost" type="button" (click)="store.duplicate(block.id)">Копировать</button>
+        <button class="btn btn-ghost danger" type="button" (click)="store.remove(block.id)">Удалить блок</button>
+      </div>
+    </div>
+  }
+} @else {
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" [class.active]="tab() === 'style'" (click)="tab.set('style')">Стиль сайта</button>
+    <button type="button" role="tab" [class.active]="tab() === 'page'" (click)="tab.set('page')">Страница</button>
+  </div>
+
+  @if (tab() === 'style') {
+    @if (store.theme(); as t) {
+      <div class="body">
+        <p class="muted small">Настройки применяются ко всем блокам сайта.</p>
+        <div class="colors">
+          <label>Основной цвет <input type="color" [value]="t.primary" (input)="setTheme('primary', val($event))" /></label>
+          <label>Текст <input type="color" [value]="t.text" (input)="setTheme('text', val($event))" /></label>
+          <label>Фон <input type="color" [value]="t.background" (input)="setTheme('background', val($event))" /></label>
+          <label>Фон разделов <input type="color" [value]="t.surface" (input)="setTheme('surface', val($event))" /></label>
+        </div>
+        @for (w of contrast(); track w) {
+          <div class="warning" role="status">⚠ {{ w }}</div>
+        }
+        <label class="row">
+          <span>Шрифт</span>
+          <select (change)="setTheme('font', $any(val($event)))">
+            @for (f of fonts; track f.value) {
+              <option [value]="f.value" [selected]="f.value === t.font">{{ f.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="row">
+          <span>Скругление углов: {{ t.radius }} px</span>
+          <input type="range" min="0" max="32" step="2" [value]="t.radius" (input)="setTheme('radius', +val($event))" />
+        </label>
+        <label class="row">
+          <span>Отступы между разделами</span>
+          <select (change)="setTheme('spacing', $any(val($event)))">
+            <option value="compact" [selected]="t.spacing === 'compact'">Компактные</option>
+            <option value="normal" [selected]="t.spacing === 'normal'">Обычные</option>
+            <option value="airy" [selected]="t.spacing === 'airy'">Просторные</option>
+          </select>
+        </label>
+      </div>
+    }
+  } @else {
+    @if (store.page(); as p) {
+      <!-- #pageForm — ссылка на элемент шаблона, передаем саму форму в обработчик -->
+      <form class="body" #pageForm (submit)="$event.preventDefault(); savePage(pageForm)">
+        <label class="row"><span>Название страницы</span><input name="title" [value]="p.title" maxlength="255" /></label>
+        <label class="row">
+          <span>Адрес страницы</span>
+          <input name="slug" [value]="p.slug === 'index' ? '' : p.slug" [disabled]="p.slug === 'index'" [placeholder]="p.slug === 'index' ? 'главная страница: /' : 'uslugi'" />
+        </label>
+        <h4>Поисковые системы (SEO)</h4>
+        <label class="row">
+          <span>Title <span class="muted">(до 70 символов)</span></span>
+          <input name="seoTitle" maxlength="70" [value]="p.seo.title ?? ''" />
+        </label>
+        <label class="row">
+          <span>Description <span class="muted">(до 160 символов)</span></span>
+          <textarea name="seoDescription" rows="3" maxlength="160" [value]="p.seo.description ?? ''"></textarea>
+        </label>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+        @if (pageMessage(); as m) {
+          <span class="msg" [class.ok]="m.ok">{{ m.text }}</span>
+        }
+      </form>
+    }
+  }
+}

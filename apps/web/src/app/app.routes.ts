@@ -13,6 +13,12 @@ export const routes: Routes = [
     title: 'Мои сайты — SiteBlocks',
   },
   {
+    path: 'sites/:siteId/edit',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/editor/editor-page').then((m) => m.EditorPage),
+    title: 'Редактор — SiteBlocks',
+  },
+  {
     path: 'login',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login-page').then((m) => m.LoginPage),

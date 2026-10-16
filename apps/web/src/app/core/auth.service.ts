@@ -56,11 +56,12 @@ export class AuthService {
 }
 
 /** Достает из ошибки HTTP сообщение и ошибки полей в формате нашего API. */
-export function readApiError(err: unknown): { message: string; fields: Record<string, string> } {
+export function readApiError(err: unknown): { message: string; fields: Record<string, string>; code?: string } {
   if (err instanceof HttpErrorResponse) {
     const body = err.error as ApiErrorBody | null;
     if (err.status === 0) return { message: 'Не удалось связаться с сервером', fields: {} };
-    return { message: body?.error ?? `Ошибка ${err.status}`, fields: body?.fields ?? {} };
+    return { message: body?.error ?? `Ошибка ${err.status}`, fields: body?.fields ?? {}, code: body?.code };
   }
+  if (err instanceof Error) return { message: err.message, fields: {} };
   return { message: 'Неизвестная ошибка', fields: {} };
 }

@@ -1,0 +1,94 @@
+@if (loadError()) {
+  <div class="center">
+    <p class="form-error">{{ loadError() }}</p>
+    <a routerLink="/">← К списку сайтов</a>
+  </div>
+} @else if (store.site(); as site) {
+  <div class="editor">
+    <header class="bar">
+      <a class="back" routerLink="/" title="К списку сайтов">←</a>
+      <div class="site-name">
+        <strong>{{ site.name }}</strong>
+        <span class="muted">{{ store.page()?.title }}</span>
+      </div>
+
+      <div class="group">
+        <button class="ib" type="button" title="Отменить (Ctrl/⌘+Z)" [disabled]="!store.canUndo()" (click)="store.undo()">↶</button>
+        <button class="ib" type="button" title="Повторить (Ctrl/⌘+Shift+Z)" [disabled]="!store.canRedo()" (click)="store.redo()">↷</button>
+      </div>
+
+      <div class="group devices" role="radiogroup" aria-label="Тип устройства">
+        @for (d of devices; track d.id) {
+          <button class="ib" type="button" role="radio" [attr.aria-checked]="store.device() === d.id" [class.on]="store.device() === d.id" [title]="d.label" (click)="store.device.set(d.id)">
+            {{ d.icon }}
+          </button>
+        }
+      </div>
+
+      <div class="save" [class]="'save ' + store.saveStatus()" [title]="store.saveError() ?? ''">
+        <span class="dot"></span>{{ saveLabel() }}
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-ghost" type="button" (click)="versionsOpen.set(true)">Версии</button>
+        @if (previewUrl(); as url) {
+          <a class="btn btn-ghost" [href]="url" target="_blank" rel="noopener">Открыть сайт ↗</a>
+        }
+        <button class="btn btn-primary" type="button" [disabled]="publishing()" (click)="publish()">
+          {{ publishing() ? 'Публикация…' : 'Опубликовать' }}
+        </button>
+      </div>
+    </header>
+
+    @if (store.saveError()) {
+      <div class="banner" role="status">{{ store.saveError() }}</div>
+    }
+
+    @if (publishResult(); as r) {
+      <div class="publish-panel" role="status">
+        @if (r.url) {
+          <strong>Сайт опубликован:</strong> <a [href]="r.url" target="_blank" rel="noopener">{{ r.url }}</a>
+        } @else if (r.error) {
+          <strong class="err">{{ r.error }}</strong>
+        } @else {
+          <strong class="err">Публикация остановлена: исправьте ошибки или опубликуйте с предупреждениями.</strong>
+        }
+        @if (r.checks.length) {
+          <ul>
+            @for (c of r.checks; track $index) {
+              <li [class.err]="c.level === 'error'">{{ c.level === 'error' ? '✕' : '⚠' }} {{ c.page }}: {{ c.message }}</li>
+            }
+          </ul>
+        }
+        <div class="pp-actions">
+          @if (!r.url && !r.error) {
+            <button class="btn btn-primary" type="button" (click)="publish(true)">Опубликовать с предупреждениями</button>
+          }
+          <button class="btn btn-ghost" type="button" (click)="publishResult.set(null)">Закрыть</button>
+        </div>
+      </div>
+    }
+
+    <aside class="left">
+      <div class="tabs">
+        <button type="button" [class.active]="leftTab() === 'blocks'" (click)="leftTab.set('blocks')">Блоки</button>
+        <button type="button" [class.active]="leftTab() === 'pages'" (click)="leftTab.set('pages')">Страницы ({{ site.pages.length }})</button>
+      </div>
+      @if (leftTab() === 'blocks') {
+        <app-block-palette />
+      } @else {
+        <app-pages-panel />
+      }
+    </aside>
+
+    <app-editor-canvas class="center-col" />
+
+    <app-inspector class="right" />
+  </div>
+
+  @if (versionsOpen()) {
+    <app-versions-dialog [siteId]="site.id" (closed)="versionsOpen.set(false)" (restored)="onRestored()" />
+  }
+} @else {
+  <div class="center muted">Загрузка редактора…</div>
+}

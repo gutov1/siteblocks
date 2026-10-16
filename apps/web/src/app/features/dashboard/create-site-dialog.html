@@ -1,0 +1,57 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="create-title">
+  <header class="dialog-head">
+    <h2 id="create-title">Новый сайт</h2>
+    <button class="icon-btn" type="button" (click)="closed.emit()" aria-label="Закрыть">✕</button>
+  </header>
+
+  <div class="dialog-body">
+    <div class="field">
+      <label for="site-name">Название сайта</label>
+      <input id="site-name" [(ngModel)]="name" maxlength="100" placeholder="Например, Салон красоты «Лотос»" />
+    </div>
+
+    <div class="chips" role="tablist" aria-label="Отрасль">
+      <button type="button" class="chip" [class.active]="category() === 'all'" (click)="category.set('all')">Все</button>
+      @for (c of categories(); track c) {
+        <button type="button" class="chip" [class.active]="category() === c" (click)="category.set(c)">{{ c }}</button>
+      }
+    </div>
+
+    <div class="grid">
+      <button type="button" class="tpl blank" [class.selected]="selected() === null" (click)="pick(null)">
+        <div class="blank-thumb">+</div>
+        <div class="tpl-name">Пустой сайт</div>
+        <div class="tpl-meta muted">Шапка, обложка и подвал</div>
+      </button>
+
+      @for (t of visible(); track t.id) {
+        <button type="button" class="tpl" [class.selected]="selected() === t.id" [class.locked]="locked(t)" (click)="pick(t)">
+          <app-site-preview [blocks]="t.preview.blocks" [theme]="t.preview.theme" [width]="236" [height]="150" />
+          <div class="tpl-name">
+            {{ t.name }}
+            @if (t.isPremium) {
+              <span class="badge">{{ locked(t) ? '🔒 Платный' : 'Премиум' }}</span>
+            }
+          </div>
+          <div class="tpl-meta muted">{{ t.category }} · страниц: {{ t.pages.length }}</div>
+        </button>
+      }
+    </div>
+  </div>
+
+  <footer class="dialog-foot">
+    @if (error(); as e) {
+      <div class="form-error" role="alert">
+        {{ e.message }}
+        @if (e.code === 'SITE_LIMIT') {
+          <a routerLink="/billing">Сменить тариф</a>
+        }
+      </div>
+    }
+    <button class="btn btn-ghost" type="button" (click)="closed.emit()">Отмена</button>
+    <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="create()">
+      {{ busy() ? 'Создаем…' : 'Создать сайт' }}
+    </button>
+  </footer>
+</div>

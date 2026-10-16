@@ -1,0 +1,40 @@
+.backdrop { position: fixed; inset: 0; background: rgba(16, 24, 40, 0.45); z-index: 50; }
+.dialog {
+  position: fixed; z-index: 51; inset: 40px 50%; transform: translateX(-50%);
+  width: min(860px, calc(100vw - 32px)); display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden;
+}
+.dialog-head, .dialog-foot { display: flex; align-items: center; gap: 12px; padding: 16px 24px; }
+.dialog-head { justify-content: space-between; border-bottom: 1px solid var(--border); }
+.dialog-head h2 { margin: 0; }
+.dialog-foot { border-top: 1px solid var(--border); justify-content: flex-end; flex-wrap: wrap; }
+.dialog-foot .form-error { margin: 0 auto 0 0; }
+.dialog-body { padding: 20px 24px; overflow: auto; flex: 1; }
+.icon-btn { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.chip {
+  border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  padding: 5px 14px; font: inherit; font-size: 14px; cursor: pointer;
+}
+.chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 16px; }
+.tpl {
+  text-align: left; padding: 0 0 12px; border: 2px solid var(--border); border-radius: 12px; background: var(--surface);
+  cursor: pointer; overflow: hidden; font: inherit; color: inherit;
+}
+.tpl:hover { border-color: #b8c4f2; }
+.tpl.selected { border-color: var(--primary); box-shadow: 0 0 0 3px #dbe4ff; }
+.tpl.locked { opacity: 0.6; cursor: not-allowed; }
+.tpl-name { font-weight: 600; padding: 10px 12px 0; display: flex; gap: 8px; align-items: center; }
+.tpl-meta { font-size: 13px; padding: 2px 12px 0; }
+.badge { font-size: 11px; font-weight: 600; background: #fff3bf; color: #8a6d00; padding: 1px 8px; border-radius: 999px; }
+.blank-thumb {
+  height: 150px; display: grid; place-items: center; font-size: 40px; color: var(--primary);
+  background: repeating-linear-gradient(45deg, #f4f6fa, #f4f6fa 10px, #eef1f6 10px, #eef1f6 20px);
+}
+
+@media (max-width: 600px) {
+  .dialog { inset: 16px 50%; }
+}
