@@ -14,6 +14,14 @@ const EnvSchema = z.object({
   SITES_PORT: z.string().default("3000"),
   /** Папка для файлов: загрузки, опубликованные сайты, архивы экспорта */
   STORAGE_DIR: z.string().default("storage"),
+  /** IP-адрес сервера для A-записи собственного домена; если пусто — пользователю предлагается CNAME */
+  PLATFORM_IP: z.string().optional(),
+  /** simulate — сертификат отмечается выпущенным (локальная версия); caddy — сертификаты выпускает Caddy */
+  SSL_MODE: z.enum(["simulate", "caddy"]).default("simulate"),
+  /** mock — оплата подтверждается на тестовой странице; yookassa — настоящий платежный сервис */
+  PAYMENTS_MODE: z.enum(["mock", "yookassa"]).default("mock"),
+  /** Токен Telegram-бота для уведомлений о заявках (необязательно) */
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

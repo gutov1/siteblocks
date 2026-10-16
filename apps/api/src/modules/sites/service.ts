@@ -13,6 +13,8 @@ export interface TemplateContent {
 
 export interface SiteSettings {
   theme: SiteTheme;
+  /** куда присылать уведомления о заявках (FR10-3) */
+  notifications?: { email?: string; telegramChatId?: string };
 }
 
 export const HOME_SLUG = "index";
@@ -124,7 +126,7 @@ export function createSitesService(prisma: PrismaClient) {
       status: site.status,
       publishedAt: site.publishedAt,
       updatedAt: site.updatedAt,
-      settings: { theme: normalizeTheme(settings.theme) },
+      settings: { theme: normalizeTheme(settings.theme), notifications: settings.notifications ?? {} },
       pages: pages.map((p) => ({
         id: p.id,
         title: p.title,
@@ -137,9 +139,17 @@ export function createSitesService(prisma: PrismaClient) {
     };
   }
 
-  async function update(userId: string, siteId: string, input: { name?: string; theme?: SiteTheme }) {
+  async function update(
+    userId: string,
+    siteId: string,
+    input: { name?: string; theme?: SiteTheme; notifications?: SiteSettings["notifications"] },
+  ) {
     const site = await getOwnedSite(userId, siteId);
-    const settings = { ...((site.settings ?? {}) as object), ...(input.theme ? { theme: input.theme } : {}) };
+    const settings = {
+      ...((site.settings ?? {}) as object),
+      ...(input.theme ? { theme: input.theme } : {}),
+      ...(input.notifications ? { notifications: input.notifications } : {}),
+    };
     const updated = await prisma.site.update({
       where: { id: siteId },
       data: {

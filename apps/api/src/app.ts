@@ -4,29 +4,47 @@ import fastifyStatic from "@fastify/static";
 import { ZodError } from "zod";
 import type { PrismaClient } from "@prisma/client";
 import type { Env } from "./env.js";
+import { HttpError } from "./lib/errors.js";
+import { createNotifier, type Notifier } from "./lib/notify.js";
+import { Storage } from "./lib/storage.js";
 import authPlugin from "./plugins/auth.js";
+import siteHosting from "./plugins/site-hosting.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { createAuthService } from "./modules/auth/service.js";
-import { HttpError } from "./lib/errors.js";
+import { billingRoutes } from "./modules/billing/routes.js";
+import { createBillingService, mockPaymentProvider, type PaymentProvider } from "./modules/billing/service.js";
+import { domainsRoutes } from "./modules/domains/routes.js";
+import { createDomainsService, systemTxtResolver, type TxtResolver } from "./modules/domains/service.js";
+import { exportRoutes } from "./modules/export/routes.js";
+import { createExportService } from "./modules/export/service.js";
+import { formsRoutes } from "./modules/forms/routes.js";
+import { createFormsService } from "./modules/forms/service.js";
+import { publishRoutes } from "./modules/publish/routes.js";
+import { createPublishService } from "./modules/publish/service.js";
 import { sitesRoutes } from "./modules/sites/routes.js";
 import { createSitesService } from "./modules/sites/service.js";
 import { templatesRoutes } from "./modules/templates/routes.js";
-import { uploadsRoutes, MAX_UPLOAD_BYTES } from "./modules/uploads/routes.js";
-import { publishRoutes } from "./modules/publish/routes.js";
-import { createPublishService } from "./modules/publish/service.js";
-import siteHosting from "./plugins/site-hosting.js";
-import { Storage } from "./lib/storage.js";
+import { MAX_UPLOAD_BYTES, uploadsRoutes } from "./modules/uploads/routes.js";
 
+/**
+ * Внешние зависимости передаются в приложение параметрами (внедрение зависимостей):
+ * в тестах вместо настоящего DNS, почты и платежного сервиса подставляются заглушки.
+ */
 export interface AppDeps {
   env: Env;
   prisma: PrismaClient;
   logger?: FastifyServerOptions["logger"];
+  resolveTxt?: TxtResolver;
+  notifier?: Notifier;
+  paymentProvider?: PaymentProvider;
 }
 
-export async function buildApp({ env, prisma, logger = false }: AppDeps) {
+export async function buildApp({ env, prisma, logger = false, ...overrides }: AppDeps) {
   const app = Fastify({ logger, trustProxy: true });
   const storage = new Storage(env.STORAGE_DIR);
   await storage.ensure();
+  const log = (msg: string) => app.log.info(msg);
+  const notifier = overrides.notifier ?? createNotifier({ storageRoot: storage.root, telegramToken: env.TELEGRAM_BOT_TOKEN, log });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
@@ -61,22 +79,53 @@ export async function buildApp({ env, prisma, logger = false }: AppDeps) {
 
   app.get("/api/health", async () => ({ status: "ok" }));
 
-  await app.register(authRoutes, {
-    prefix: "/api/auth",
-    auth: createAuthService(prisma),
-    secureCookies: env.NODE_ENV === "production",
-  });
-
+  // ------------------------------------------------------------------ сервисы (бизнес-логика)
   const sites = createSitesService(prisma);
+  const publish = createPublishService({ prisma, env, storage, sites });
+  const domains = createDomainsService({
+    prisma,
+    env,
+    sites,
+    resolveTxt: overrides.resolveTxt ?? systemTxtResolver(),
+    onChange: () => app.invalidateSiteHosts(),
+  });
+  const billing = createBillingService({
+    prisma,
+    provider: overrides.paymentProvider ?? mockPaymentProvider(),
+    notifier,
+    mockPayments: env.PAYMENTS_MODE === "mock",
+  });
+  const forms = createFormsService({ prisma, sites, notifier, log });
+
+  // ------------------------------------------------------------------ маршруты (HTTP-интерфейс)
+  await app.register(authRoutes, { prefix: "/api/auth", auth: createAuthService(prisma), secureCookies: env.NODE_ENV === "production" });
   await app.register(sitesRoutes, { prefix: "/api/sites", sites });
   await app.register(templatesRoutes, { prefix: "/api/templates", prisma });
   await app.register(uploadsRoutes, { prefix: "/api/uploads", storage });
-  const publish = createPublishService({ prisma, env, storage, sites });
   await app.register(publishRoutes, { prefix: "/api/sites", publish });
+  await app.register(exportRoutes, { prefix: "/api", exports: createExportService({ prisma, env, storage, publish }) });
+  await app.register(domainsRoutes, { prefix: "/api", domains });
+  await app.register(billingRoutes, { prefix: "/api/billing", billing });
+  await app.register(formsRoutes, { prefix: "/api", forms });
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();
   });
 
+  // сервисы доступны серверу (фоновые задачи) и тестам как app.services
+  app.decorate("services", { sites, publish, domains, billing, forms, storage });
   return app;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    services: {
+      sites: ReturnType<typeof createSitesService>;
+      publish: ReturnType<typeof createPublishService>;
+      domains: ReturnType<typeof createDomainsService>;
+      billing: ReturnType<typeof createBillingService>;
+      forms: ReturnType<typeof createFormsService>;
+      storage: Storage;
+    };
+  }
 }

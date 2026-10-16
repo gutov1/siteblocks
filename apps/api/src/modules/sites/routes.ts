@@ -28,7 +28,18 @@ export async function sitesRoutes(app: FastifyInstance, opts: { sites: SitesServ
 
   app.patch("/:siteId", async (req) => {
     const { siteId } = SiteParams.parse(req.params);
-    const body = z.object({ name: SiteName.optional(), theme: ThemeSchema.optional() }).parse(req.body);
+    const body = z
+      .object({
+        name: SiteName.optional(),
+        theme: ThemeSchema.optional(),
+        notifications: z
+          .object({
+            email: z.union([z.email("Некорректный e-mail"), z.literal("")]).optional(),
+            telegramChatId: z.string().regex(/^-?\d{1,20}$/, "ID чата Telegram — число").or(z.literal("")).optional(),
+          })
+          .optional(),
+      })
+      .parse(req.body);
     return { site: await sites.update(req.user.sub, siteId, body) };
   });
 

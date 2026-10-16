@@ -2,16 +2,31 @@ import { buildApp } from "../src/app.js";
 import { loadEnv } from "../src/env.js";
 import { createPrisma } from "../src/lib/db.js";
 import { ensureDefaultPlans } from "../src/lib/plans.js";
+import { createMemoryNotifier } from "../src/lib/notify.js";
+
+/** DNS-записи для тестов: имя → значения TXT */
+export const fakeDns = new Map<string, string[]>();
 
 export async function createTestApp() {
   const env = loadEnv();
   const prisma = createPrisma(env.DATABASE_URL);
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "users", "sites", "templates", "plans" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "users", "sites", "templates", "plans", "domains", "form_submissions", "payments", "subscriptions" RESTART IDENTITY CASCADE',
   );
   await ensureDefaultPlans(prisma);
-  const app = await buildApp({ env, prisma });
-  return { app, prisma };
+  const { notifier, sent } = createMemoryNotifier();
+  fakeDns.clear();
+  const app = await buildApp({
+    env,
+    prisma,
+    notifier,
+    resolveTxt: async (name) => {
+      const v = fakeDns.get(name);
+      if (!v) throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
+      return v.map((x) => [x]);
+    },
+  });
+  return { app, prisma, sent };
 }
 
 /** Достает cookie сессии из ответа, чтобы передать ее в следующий запрос. */
