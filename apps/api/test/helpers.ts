@@ -1,14 +1,15 @@
 import { buildApp } from "../src/app.js";
-import { loadEnv } from "../src/env.js";
+import { loadEnv, type Env } from "../src/env.js";
 import { createPrisma } from "../src/lib/db.js";
 import { ensureDefaultPlans } from "../src/lib/plans.js";
 import { createMemoryNotifier } from "../src/lib/notify.js";
+import type { YooKassaClient } from "../src/lib/payments.js";
 
 /** DNS-записи для тестов: имя → значения TXT */
 export const fakeDns = new Map<string, string[]>();
 
-export async function createTestApp() {
-  const env = loadEnv();
+export async function createTestApp(opts?: { env?: Partial<Env>; yookassaClient?: YooKassaClient }) {
+  const env: Env = { ...loadEnv(), ...(opts?.env ?? {}) };
   const prisma = createPrisma(env.DATABASE_URL);
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "users", "sites", "templates", "plans", "domains", "form_submissions", "payments", "subscriptions" RESTART IDENTITY CASCADE',
@@ -20,6 +21,7 @@ export async function createTestApp() {
     env,
     prisma,
     notifier,
+    yookassaClient: opts?.yookassaClient,
     resolveTxt: async (name) => {
       const v = fakeDns.get(name);
       if (!v) throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
