@@ -37,6 +37,158 @@
           }
         </section>
 
+        <!-- ---------------------------------------------------------------- приём оплаты -->
+        <section class="card">
+          <h2>Приём онлайн-оплаты (РФ)</h2>
+          <p class="muted small">
+            Настройте платёжный шлюз для корзины и витрины товаров. Суммы заказов и промокоды автоматически проверяются на сервере по актуальным ценам сайта.
+          </p>
+
+          <form (submit)="$event.preventDefault(); savePayments()">
+            <div class="pay-modes">
+              <label class="pay-mode" [class.active]="payMode === 'platform'">
+                <input type="radio" name="payMode" value="platform" [(ngModel)]="payMode" />
+                <div>
+                  <strong>По умолчанию платформы</strong>
+                  <small>
+                    @if (paymentInfo()?.platformDefault?.configured) {
+                      Сейчас подключена ЮKassa из настроек сервера (.env)
+                    } @else {
+                      Сейчас используется встроенная имитация (задайте ключи ЮKassa в .env или выберите свой шлюз)
+                    }
+                  </small>
+                </div>
+              </label>
+
+              <label class="pay-mode" [class.active]="payMode === 'yookassa'">
+                <input type="radio" name="payMode" value="yookassa" [(ngModel)]="payMode" />
+                <div>
+                  <strong>ЮKassa API v3 (карты РФ, SberPay, СБП)</strong>
+                  <small>Тестовый магазин без ИП/самозанятости или боевой магазин (SberPay и СБП включаются с боевыми ключами)</small>
+                </div>
+              </label>
+
+              <label class="pay-mode" [class.active]="payMode === 'yoomoney'">
+                <input type="radio" name="payMode" value="yoomoney" [(ngModel)]="payMode" />
+                <div>
+                  <strong>ЮMoney Quickpay (личный кошелёк физлица)</strong>
+                  <small>Реальное списание с карт Сбербанка и любых карт РФ без ИП и самозанятости</small>
+                </div>
+              </label>
+
+              <label class="pay-mode" [class.active]="payMode === 'mock'">
+                <input type="radio" name="payMode" value="mock" [(ngModel)]="payMode" />
+                <div>
+                  <strong>Встроенная имитация оплаты</strong>
+                  <small>Локальная тестовая страница оплаты без подключения к внешним сервисам</small>
+                </div>
+              </label>
+            </div>
+
+            @if (payMode === 'platform' && paymentInfo()?.platformDefault?.configured) {
+              <div class="pay-box">
+                <p class="muted small" style="margin: 0 0 10px">
+                  Используется общий магазин ЮKassa платформы. Вы можете проверить соединение прямо сейчас:
+                </p>
+                <button class="btn btn-ghost small" type="button" [disabled]="ykTesting()" (click)="testYooKassa(true)">
+                  {{ ykTesting() ? 'Проверяем…' : 'Проверить подключение ЮKassa (.env)' }}
+                </button>
+              </div>
+            }
+
+            @if (payMode === 'yookassa') {
+              <div class="pay-box">
+                <div class="field">
+                  <label for="yk-shop">Shop ID (идентификатор магазина ЮKassa)</label>
+                  <input id="yk-shop" name="ykShopId" [(ngModel)]="ykShopId" placeholder="Например, 123456" />
+                </div>
+                <div class="field">
+                  <label for="yk-secret">
+                    Секретный ключ ЮKassa
+                    @if (paymentInfo()?.yookassa?.hasSecretKey) {
+                      <span class="muted"> · сохранён {{ paymentInfo()?.yookassa?.secretKeyMask }}</span>
+                      <button class="link" type="button" style="margin-left: 8px" (click)="clearYooKassaSecret()">очистить</button>
+                    }
+                  </label>
+                  <input
+                    id="yk-secret"
+                    type="password"
+                    name="ykSecretKey"
+                    [(ngModel)]="ykSecretKey"
+                    [placeholder]="paymentInfo()?.yookassa?.hasSecretKey ? 'Оставьте пустым, чтобы не менять сохранённый ключ' : 'test_... или live_...'"
+                  />
+                </div>
+                <label class="pay-check">
+                  <input type="checkbox" name="ykSendReceipt" [(ngModel)]="ykSendReceipt" />
+                  <span>Передавать фискальный чек по 54-ФЗ (<code>receipt</code>) — оставьте выключенным для обычного тестового магазина</span>
+                </label>
+
+                <div class="pay-actions">
+                  <button class="btn btn-ghost small" type="button" [disabled]="ykTesting()" (click)="testYooKassa(false)">
+                    {{ ykTesting() ? 'Проверяем…' : 'Проверить подключение' }}
+                  </button>
+                </div>
+
+                <div class="pay-hint">
+                  <div><strong>Тестовые карты ЮKassa:</strong> <code>5555 5555 5555 4444</code> (без 3DS) · <code>5555 5555 5555 4477</code> (с 3DS), любой будущий срок и 3 цифры CVC.</div>
+                  <div>
+                    <strong>URL вебхука (для сервера с HTTPS):</strong> <code>{{ ykWebhookUrl }}</code>
+                    <button class="link" type="button" style="margin-left: 6px" (click)="copy(ykWebhookUrl)">копировать</button>
+                  </div>
+                </div>
+              </div>
+            }
+
+            @if (payMode === 'yoomoney') {
+              <div class="pay-box">
+                <div class="field">
+                  <label for="ym-wallet">Номер кошелька ЮMoney (11–20 цифр)</label>
+                  <input id="ym-wallet" name="ymWallet" [(ngModel)]="ymWallet" placeholder="410011234567890" />
+                </div>
+                <div class="field">
+                  <label for="ym-secret">
+                    Секретное слово HTTP-уведомлений (необязательно для локального запуска)
+                    @if (paymentInfo()?.yoomoney?.hasNotificationSecret) {
+                      <span class="muted"> · сохранено {{ paymentInfo()?.yoomoney?.notificationSecretMask }}</span>
+                      <button class="link" type="button" style="margin-left: 8px" (click)="clearYooMoneySecret()">очистить</button>
+                    }
+                  </label>
+                  <input
+                    id="ym-secret"
+                    type="password"
+                    name="ymSecret"
+                    [(ngModel)]="ymSecret"
+                    [placeholder]="paymentInfo()?.yoomoney?.hasNotificationSecret ? 'Оставьте пустым, чтобы сохранить текущее' : 'Из раздела Настройки → HTTP-уведомления в ЮMoney'"
+                  />
+                </div>
+                <div class="pay-hint">
+                  <div>
+                    <strong>URL HTTP-уведомлений (для авто-подтверждения на HTTPS-сервере / через туннель):</strong>
+                    <code>{{ ymWebhookUrl }}</code>
+                    <button class="link" type="button" style="margin-left: 6px" (click)="copy(ymWebhookUrl)">копировать</button>
+                  </div>
+                  <div>При локальном запуске без туннеля вы можете подтверждать поступивший перевод одной кнопкой в разделе «Заказы и заявки».</div>
+                </div>
+              </div>
+            }
+
+            @if (ykTestResult(); as tr) {
+              <div class="msg ok" style="margin-top: 12px">
+                ✓ ЮKassa подключена: магазин <strong>#{{ tr.accountId }}</strong>
+                ({{ tr.test ? 'тестовый режим' : 'боевой режим' }}, статус: {{ tr.status }})
+                @if (tr.paymentMethods.length) {
+                  · доступные способы: {{ tr.paymentMethods.join(', ') }}
+                }
+              </div>
+            }
+
+            <div style="margin-top: 14px">
+              <button class="btn btn-primary" type="submit" [disabled]="busy()">Сохранить настройки оплаты</button>
+              <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'submissions']">Открыть заказы</a>
+            </div>
+          </form>
+        </section>
+
         <!-- ---------------------------------------------------------------- домен -->
         <section class="card">
           <h2>Собственный домен</h2>

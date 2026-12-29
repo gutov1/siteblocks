@@ -2,7 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { Block, SiteTheme } from '@siteblocks/blocks';
-import type { PageSeo, SiteDetail, SiteSummary, TemplateSummary } from './api.types';
+import type {
+  PageSeo,
+  SiteDetail,
+  SitePaymentSettings,
+  SitePaymentsUpdate,
+  SiteSummary,
+  TemplateSummary,
+  YooKassaTestResult,
+} from './api.types';
 
 /**
  * Обертка над REST API сайтов. HttpClient возвращает Observable (поток RxJS);
@@ -30,9 +38,26 @@ export class SitesApi {
 
   update(
     siteId: string,
-    data: { name?: string; theme?: SiteTheme; notifications?: { email?: string; telegramChatId?: string } },
-  ): Promise<void> {
-    return firstValueFrom(this.http.patch(`/api/sites/${siteId}`, data)).then(() => undefined);
+    data: {
+      name?: string;
+      theme?: SiteTheme;
+      notifications?: { email?: string; telegramChatId?: string };
+      payments?: SitePaymentsUpdate;
+    },
+  ): Promise<{ id: string; name: string; updatedAt: string; payments?: SitePaymentSettings }> {
+    return firstValueFrom(
+      this.http.patch<{ site: { id: string; name: string; updatedAt: string; payments?: SitePaymentSettings } }>(
+        `/api/sites/${siteId}`,
+        data,
+      ),
+    ).then((r) => r.site);
+  }
+
+  testYooKassa(
+    siteId: string,
+    body: { shopId?: string; secretKey?: string; usePlatform?: boolean } = {},
+  ): Promise<YooKassaTestResult> {
+    return firstValueFrom(this.http.post<YooKassaTestResult>(`/api/sites/${siteId}/payments/test`, body));
   }
 
   remove(siteId: string): Promise<void> {

@@ -52,6 +52,50 @@ export interface PageData {
   updatedAt: string;
 }
 
+export type SitePaymentMode = 'platform' | 'yookassa' | 'yoomoney' | 'mock';
+
+export interface SitePaymentSettings {
+  mode: SitePaymentMode;
+  yookassa: {
+    shopId: string;
+    hasSecretKey: boolean;
+    secretKeyMask: string;
+    sendReceipt: boolean;
+  };
+  yoomoney: {
+    wallet: string;
+    hasNotificationSecret: boolean;
+    notificationSecretMask: string;
+  };
+  platformDefault: {
+    provider: 'yookassa' | 'mock';
+    configured: boolean;
+    sendReceipt: boolean;
+  };
+}
+
+export interface SitePaymentsUpdate {
+  mode?: SitePaymentMode;
+  yookassa?: {
+    shopId?: string;
+    secretKey?: string;
+    sendReceipt?: boolean;
+  };
+  yoomoney?: {
+    wallet?: string;
+    notificationSecret?: string;
+  };
+}
+
+export interface YooKassaTestResult {
+  ok: boolean;
+  accountId: string;
+  test: boolean;
+  status: string;
+  fiscalizationEnabled: boolean;
+  paymentMethods: string[];
+}
+
 /** Сайт со всеми страницами — то, что загружает редактор. */
 export interface SiteDetail {
   id: string;
@@ -63,6 +107,7 @@ export interface SiteDetail {
   settings: {
     theme: import('@siteblocks/blocks').SiteTheme;
     notifications?: { email?: string; telegramChatId?: string };
+    payments?: SitePaymentSettings;
   };
   pages: PageData[];
 }

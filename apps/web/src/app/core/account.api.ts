@@ -27,7 +27,16 @@ export interface PlanInfo {
 export interface BillingOverview {
   plan: { code: string; name: string };
   expiresAt: string | null;
+  providerMode?: 'mock' | 'yookassa';
   payments: { id: string; amount: number; status: string; plan: string; paidAt: string | null; createdAt: string }[];
+}
+
+export interface OrderMeta {
+  provider: 'mock' | 'yookassa' | 'yoomoney';
+  amountRub: number;
+  providerPaymentId?: string;
+  refundId?: string;
+  status: string;
 }
 
 export interface Submission {
@@ -36,6 +45,7 @@ export interface Submission {
   page: string;
   formBlockId: string;
   data: Record<string, string>;
+  meta?: OrderMeta;
 }
 
 /** Домены (UC-7), тарифы и оплата (UC-8), заявки (UC-11). */
@@ -64,13 +74,28 @@ export class AccountApi {
   billing(): Promise<BillingOverview> {
     return firstValueFrom(this.http.get<BillingOverview>('/api/billing'));
   }
-  checkout(plan: 'business' | 'pro', months: 1 | 12): Promise<{ paymentId: string; amount: number; confirmationUrl: string }> {
-    return firstValueFrom(this.http.post<{ paymentId: string; amount: number; confirmationUrl: string }>('/api/billing/checkout', { plan, months }));
-  }
-  payment(paymentId: string): Promise<{ id: string; amount: number; status: string; plan: string; expiresAt: string | null }> {
+  checkout(
+    plan: 'business' | 'pro',
+    months: 1 | 12,
+  ): Promise<{ paymentId: string; amount: number; confirmationUrl: string; providerMode?: 'mock' | 'yookassa' }> {
     return firstValueFrom(
-      this.http.get<{ payment: { id: string; amount: number; status: string; plan: string; expiresAt: string | null } }>(`/api/billing/payments/${paymentId}`),
+      this.http.post<{ paymentId: string; amount: number; confirmationUrl: string; providerMode?: 'mock' | 'yookassa' }>(
+        '/api/billing/checkout',
+        { plan, months },
+      ),
+    );
+  }
+  payment(
+    paymentId: string,
+  ): Promise<{ id: string; amount: number; status: string; plan: string; expiresAt: string | null; providerMode?: 'mock' | 'yookassa' }> {
+    return firstValueFrom(
+      this.http.get<{
+        payment: { id: string; amount: number; status: string; plan: string; expiresAt: string | null; providerMode?: 'mock' | 'yookassa' };
+      }>(`/api/billing/payments/${paymentId}`),
     ).then((r) => r.payment);
+  }
+  syncPayment(paymentId: string): Promise<{ status: string }> {
+    return firstValueFrom(this.http.post<{ status: string }>(`/api/billing/payments/${paymentId}/sync`, {}));
   }
   confirmPayment(paymentId: string, success: boolean): Promise<{ status: string }> {
     return firstValueFrom(this.http.post<{ status: string }>(`/api/billing/payments/${paymentId}/confirm`, { success }));
@@ -79,7 +104,7 @@ export class AccountApi {
     return firstValueFrom(this.http.post('/api/billing/downgrade', {})).then(() => undefined);
   }
 
-  // ---------------------------------------------------------------- заявки
+  // ---------------------------------------------------------------- заявки и заказы
   submissions(siteId: string, filter: { from?: string; to?: string }): Promise<Submission[]> {
     let params = new HttpParams();
     if (filter.from) params = params.set('from', filter.from);
@@ -87,6 +112,15 @@ export class AccountApi {
     return firstValueFrom(this.http.get<{ submissions: Submission[] }>(`/api/sites/${siteId}/submissions`, { params })).then(
       (r) => r.submissions,
     );
+  }
+  syncOrder(siteId: string, orderId: string): Promise<{ status: string; changed: boolean }> {
+    return firstValueFrom(this.http.post<{ status: string; changed: boolean }>(`/api/sites/${siteId}/orders/${orderId}/sync`, {}));
+  }
+  confirmOrder(siteId: string, orderId: string): Promise<{ status: string }> {
+    return firstValueFrom(this.http.post<{ status: string }>(`/api/sites/${siteId}/orders/${orderId}/confirm`, {}));
+  }
+  refundOrder(siteId: string, orderId: string): Promise<{ status: string; refundId: string }> {
+    return firstValueFrom(this.http.post<{ status: string; refundId: string }>(`/api/sites/${siteId}/orders/${orderId}/refund`, {}));
   }
   submissionsCsvUrl(siteId: string, filter: { from?: string; to?: string }): string {
     const q = new URLSearchParams();

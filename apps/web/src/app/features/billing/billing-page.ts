@@ -58,7 +58,11 @@ export class BillingPage {
     }
     try {
       const res = await this.api.checkout(p.code, this.months());
-      await this.router.navigateByUrl(res.confirmationUrl);
+      if (/^https?:\/\//.test(res.confirmationUrl)) {
+        window.location.href = res.confirmationUrl;
+      } else {
+        await this.router.navigateByUrl(res.confirmationUrl);
+      }
     } catch (err) {
       this.error.set(readApiError(err).message);
     }
