@@ -1,7 +1,17 @@
 import { randomBytes } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { DEFAULT_THEME, createBlock, normalizeTheme, type Block, type SiteTheme } from "@siteblocks/blocks";
+import type { Env } from "../../env.js";
 import { HttpError, notFound } from "../../lib/errors.js";
+import {
+  formatYooKassaMethodsList,
+  mergeSitePayments,
+  resolveSitePaymentConfig,
+  toPublicSitePayments,
+  type SitePaymentsUpdateInput,
+  type StoredSitePayments,
+  type YooKassaClient,
+} from "../../lib/payments.js";
 import { getActivePlan } from "../../lib/plans.js";
 import { isValidPageSlug, isValidSubdomain, slugify } from "../../lib/slug.js";
 
@@ -15,6 +25,8 @@ export interface SiteSettings {
   theme: SiteTheme;
   /** куда присылать уведомления о заявках (FR10-3) */
   notifications?: { email?: string; telegramChatId?: string };
+  /** настройки приема онлайн-оплаты (ЮKassa / ЮMoney / тестовый режим) */
+  payments?: StoredSitePayments;
 }
 
 export const HOME_SLUG = "index";
@@ -29,7 +41,7 @@ function freshIds(blocks: Block[]): Block[] {
   return blocks.map((b) => ({ ...b, id: globalThis.crypto.randomUUID() }));
 }
 
-export function createSitesService(prisma: PrismaClient) {
+export function createSitesService(prisma: PrismaClient, env: Env, yookassa: YooKassaClient) {
   /** SEC-3: пользователь имеет доступ только к своим сайтам. Чужой сайт выглядит как несуществующий. */
   async function getOwnedSite(userId: string, siteId: string) {
     const site = await prisma.site.findFirst({ where: { id: siteId, userId, status: { not: "deleted" } } });
@@ -126,7 +138,11 @@ export function createSitesService(prisma: PrismaClient) {
       status: site.status,
       publishedAt: site.publishedAt,
       updatedAt: site.updatedAt,
-      settings: { theme: normalizeTheme(settings.theme), notifications: settings.notifications ?? {} },
+      settings: {
+        theme: normalizeTheme(settings.theme),
+        notifications: settings.notifications ?? {},
+        payments: toPublicSitePayments(settings.payments, env),
+      },
       pages: pages.map((p) => ({
         id: p.id,
         title: p.title,
@@ -142,13 +158,15 @@ export function createSitesService(prisma: PrismaClient) {
   async function update(
     userId: string,
     siteId: string,
-    input: { name?: string; theme?: SiteTheme; notifications?: SiteSettings["notifications"] },
+    input: { name?: string; theme?: SiteTheme; notifications?: SiteSettings["notifications"]; payments?: SitePaymentsUpdateInput },
   ) {
     const site = await getOwnedSite(userId, siteId);
-    const settings = {
-      ...((site.settings ?? {}) as object),
+    const currentSettings = (site.settings ?? {}) as Partial<SiteSettings>;
+    const settings: Record<string, unknown> = {
+      ...currentSettings,
       ...(input.theme ? { theme: input.theme } : {}),
       ...(input.notifications ? { notifications: input.notifications } : {}),
+      ...(input.payments ? { payments: mergeSitePayments(currentSettings.payments, input.payments, env.JWT_SECRET) } : {}),
     };
     const updated = await prisma.site.update({
       where: { id: siteId },
@@ -157,7 +175,52 @@ export function createSitesService(prisma: PrismaClient) {
         settings: settings as Prisma.InputJsonValue,
       },
     });
-    return { id: updated.id, name: updated.name, updatedAt: updated.updatedAt };
+    return {
+      id: updated.id,
+      name: updated.name,
+      updatedAt: updated.updatedAt,
+      payments: toPublicSitePayments(settings["payments"] as StoredSitePayments | undefined, env),
+    };
+  }
+
+  /** Проверяет подключение к API ЮKassa (GET /v3/me) с переданными или сохранёнными ключами. */
+  async function testYooKassa(
+    userId: string,
+    siteId: string,
+    input: { shopId?: string; secretKey?: string; usePlatform?: boolean } = {},
+  ) {
+    const site = await getOwnedSite(userId, siteId);
+    const currentSettings = (site.settings ?? {}) as Partial<SiteSettings>;
+    let shopId = input.shopId?.trim() || "";
+    let secretKey = input.secretKey?.trim() || "";
+
+    if (input.usePlatform) {
+      shopId = env.YOOKASSA_SHOP_ID ?? "";
+      secretKey = env.YOOKASSA_SECRET_KEY ?? "";
+    } else if (!shopId || !secretKey) {
+      const saved = resolveSitePaymentConfig(
+        { ...(currentSettings.payments ?? { mode: "yookassa" }), mode: "yookassa" },
+        env,
+      );
+      if (saved.provider === "yookassa") {
+        if (!shopId) shopId = saved.shopId;
+        if (!secretKey) secretKey = saved.secretKey;
+      }
+    }
+
+    if (!shopId || !secretKey) {
+      throw new HttpError(400, "Укажите Shop ID и Секретный ключ ЮKassa для проверки");
+    }
+
+    const me = await yookassa.getMe({ shopId, secretKey });
+    return {
+      ok: true,
+      accountId: me.account_id,
+      test: Boolean(me.test),
+      status: me.status,
+      fiscalizationEnabled: Boolean(me.fiscalization_enabled),
+      paymentMethods: formatYooKassaMethodsList(me.payment_methods),
+    };
   }
 
   /** USE-5: сайт перемещается в корзину и хранится 30 дней. */
@@ -261,7 +324,7 @@ export function createSitesService(prisma: PrismaClient) {
     await prisma.$transaction(ids.map((id, i) => prisma.page.update({ where: { id }, data: { sortOrder: i } })));
   }
 
-  return { getOwnedSite, list, create, get, update, remove, saveContent, addPage, updatePage, removePage, reorderPages };
+  return { getOwnedSite, list, create, get, update, testYooKassa, remove, saveContent, addPage, updatePage, removePage, reorderPages };
 }
 
 export type SitesService = ReturnType<typeof createSitesService>;

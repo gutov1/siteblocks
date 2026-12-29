@@ -6,13 +6,14 @@ import type { PrismaClient } from "@prisma/client";
 import type { Env } from "./env.js";
 import { HttpError } from "./lib/errors.js";
 import { createNotifier, type Notifier } from "./lib/notify.js";
+import { createYooKassaClient, type YooKassaClient } from "./lib/payments.js";
 import { Storage } from "./lib/storage.js";
 import authPlugin from "./plugins/auth.js";
 import siteHosting from "./plugins/site-hosting.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { createAuthService } from "./modules/auth/service.js";
 import { billingRoutes } from "./modules/billing/routes.js";
-import { createBillingService, mockPaymentProvider, type PaymentProvider } from "./modules/billing/service.js";
+import { createBillingService, defaultBillingProvider, type PaymentProvider } from "./modules/billing/service.js";
 import { domainsRoutes } from "./modules/domains/routes.js";
 import { createDomainsService, systemTxtResolver, type TxtResolver } from "./modules/domains/service.js";
 import { exportRoutes } from "./modules/export/routes.js";
@@ -25,6 +26,7 @@ import { sitesRoutes } from "./modules/sites/routes.js";
 import { createSitesService } from "./modules/sites/service.js";
 import { templatesRoutes } from "./modules/templates/routes.js";
 import { MAX_UPLOAD_BYTES, uploadsRoutes } from "./modules/uploads/routes.js";
+import { webhooksRoutes } from "./modules/webhooks/routes.js";
 
 /**
  * Внешние зависимости передаются в приложение параметрами (внедрение зависимостей):
@@ -37,6 +39,7 @@ export interface AppDeps {
   resolveTxt?: TxtResolver;
   notifier?: Notifier;
   paymentProvider?: PaymentProvider;
+  yookassaClient?: YooKassaClient;
 }
 
 export async function buildApp({ env, prisma, logger = false, ...overrides }: AppDeps) {
@@ -80,7 +83,8 @@ export async function buildApp({ env, prisma, logger = false, ...overrides }: Ap
   app.get("/api/health", async () => ({ status: "ok" }));
 
   // ------------------------------------------------------------------ сервисы (бизнес-логика)
-  const sites = createSitesService(prisma);
+  const yookassa = overrides.yookassaClient ?? createYooKassaClient();
+  const sites = createSitesService(prisma, env, yookassa);
   const publish = createPublishService({ prisma, env, storage, sites });
   const domains = createDomainsService({
     prisma,
@@ -89,13 +93,15 @@ export async function buildApp({ env, prisma, logger = false, ...overrides }: Ap
     resolveTxt: overrides.resolveTxt ?? systemTxtResolver(),
     onChange: () => app.invalidateSiteHosts(),
   });
+  const billingProvider = overrides.paymentProvider ?? defaultBillingProvider(env, yookassa);
   const billing = createBillingService({
     prisma,
-    provider: overrides.paymentProvider ?? mockPaymentProvider(),
+    provider: billingProvider,
     notifier,
-    mockPayments: env.PAYMENTS_MODE === "mock",
+    mockPayments: billingProvider.mode === "mock",
+    publicWebUrl: env.PUBLIC_WEB_URL,
   });
-  const forms = createFormsService({ prisma, sites, notifier, log });
+  const forms = createFormsService({ prisma, sites, notifier, env, yookassa, log });
 
   // ------------------------------------------------------------------ маршруты (HTTP-интерфейс)
   await app.register(authRoutes, { prefix: "/api/auth", auth: createAuthService(prisma), secureCookies: env.NODE_ENV === "production" });
@@ -107,6 +113,7 @@ export async function buildApp({ env, prisma, logger = false, ...overrides }: Ap
   await app.register(domainsRoutes, { prefix: "/api", domains });
   await app.register(billingRoutes, { prefix: "/api/billing", billing });
   await app.register(formsRoutes, { prefix: "/api", forms, env });
+  await app.register(webhooksRoutes, { prefix: "/api/webhooks", billing, forms });
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();

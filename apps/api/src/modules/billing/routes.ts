@@ -19,6 +19,12 @@ export async function billingRoutes(app: FastifyInstance, opts: { billing: Billi
     return { payment: await billing.payment(req.user.sub, paymentId) };
   });
 
+  /** Принудительная проверка статуса платежа у ЮKassa. */
+  app.post("/payments/:paymentId/sync", async (req) => {
+    const { paymentId } = z.object({ paymentId: z.uuid() }).parse(req.params);
+    return billing.syncPayment(req.user.sub, paymentId);
+  });
+
   /** Имитация подтверждения платежа платежным сервисом (только в режиме PAYMENTS_MODE=mock). */
   app.post("/payments/:paymentId/confirm", async (req) => {
     const { paymentId } = z.object({ paymentId: z.uuid() }).parse(req.params);

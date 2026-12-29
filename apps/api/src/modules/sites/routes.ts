@@ -38,9 +38,44 @@ export async function sitesRoutes(app: FastifyInstance, opts: { sites: SitesServ
             telegramChatId: z.string().regex(/^-?\d{1,20}$/, "ID чата Telegram — число").or(z.literal("")).optional(),
           })
           .optional(),
+        payments: z
+          .object({
+            mode: z.enum(["platform", "yookassa", "yoomoney", "mock"]).optional(),
+            yookassa: z
+              .object({
+                shopId: z.string().trim().max(64).optional(),
+                secretKey: z.string().trim().max(256).optional(),
+                sendReceipt: z.boolean().optional(),
+              })
+              .optional(),
+            yoomoney: z
+              .object({
+                wallet: z
+                  .string()
+                  .trim()
+                  .regex(/^\d{11,20}$/, "Номер кошелька ЮMoney состоит из 11–20 цифр (например, 410011234567890)")
+                  .or(z.literal(""))
+                  .optional(),
+                notificationSecret: z.string().trim().max(256).optional(),
+              })
+              .optional(),
+          })
+          .optional(),
       })
       .parse(req.body);
     return { site: await sites.update(req.user.sub, siteId, body) };
+  });
+
+  app.post("/:siteId/payments/test", async (req) => {
+    const { siteId } = SiteParams.parse(req.params);
+    const body = z
+      .object({
+        shopId: z.string().trim().max(64).optional(),
+        secretKey: z.string().trim().max(256).optional(),
+        usePlatform: z.boolean().optional(),
+      })
+      .parse(req.body ?? {});
+    return sites.testYooKassa(req.user.sub, siteId, body);
   });
 
   app.delete("/:siteId", async (req) => {
