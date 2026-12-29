@@ -9,7 +9,14 @@ import type { YooKassaClient } from "../src/lib/payments.js";
 export const fakeDns = new Map<string, string[]>();
 
 export async function createTestApp(opts?: { env?: Partial<Env>; yookassaClient?: YooKassaClient }) {
-  const env: Env = { ...loadEnv(), ...(opts?.env ?? {}) };
+  const env: Env = {
+    ...loadEnv(),
+    // Тесты изолированы от локального .env и по умолчанию не ходят в реальный API ЮKassa
+    PAYMENTS_MODE: "mock",
+    YOOKASSA_SHOP_ID: undefined,
+    YOOKASSA_SECRET_KEY: undefined,
+    ...(opts?.env ?? {}),
+  };
   const prisma = createPrisma(env.DATABASE_URL);
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "users", "sites", "templates", "plans", "domains", "form_submissions", "payments", "subscriptions" RESTART IDENTITY CASCADE',

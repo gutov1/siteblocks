@@ -20,6 +20,7 @@ import {
   buildReceiptItems,
   extractSiteCatalog,
   formatRub,
+  parseLegacyProductSummary,
   parsePriceRub,
   priceCartItems,
   type CartItemInput,
@@ -262,6 +263,14 @@ export function createFormsService(deps: {
     let promoLabel = "";
     let pricedItems: PricedCartItem[] = [];
 
+    // Если сайт был опубликован до появления поля `cart_items`, разбираем `product_name` вида «Заказ (N поз.): Товар x2, ...»
+    if ((!rawCartItems || rawCartItems.length === 0) && catalog.size > 0) {
+      const legacyItems = parseLegacyProductSummary(productSummary);
+      if (legacyItems.length > 0) {
+        rawCartItems = legacyItems;
+      }
+    }
+
     if (rawCartItems && rawCartItems.length > 0) {
       try {
         const priced = priceCartItems(rawCartItems, catalog, rawPromocode);
@@ -274,7 +283,7 @@ export function createFormsService(deps: {
       }
     } else if (catalog.size > 0) {
       // Если сайт содержит каталог, пытаемся найти товар по названию; для реальных шлюзов не доверяем клиентской цене
-      const direct = catalog.get(productSummary.toLowerCase());
+      const direct = catalog.get(productSummary.trim().replace(/\s+/g, " ").toLowerCase());
       if (direct) {
         const promo = applyPromoCode(rawPromocode, direct.priceRub);
         totalRub = Math.max(1, Math.round((direct.priceRub - (promo?.discountRub ?? 0)) * 100) / 100);

@@ -8,7 +8,7 @@ import {
   type YooKassaClient,
   type YooKassaPaymentResponse,
 } from "../src/lib/payments.js";
-import { buildReceiptItems, extractSiteCatalog, priceCartItems } from "../src/lib/pricing.js";
+import { buildReceiptItems, extractSiteCatalog, parseLegacyProductSummary, priceCartItems } from "../src/lib/pricing.js";
 import { createTestApp, sessionCookie } from "./helpers.js";
 
 let app: FastifyInstance | null = null;
@@ -124,6 +124,16 @@ describe("шифрование секретов и серверный расчё
     const receiptItems = buildReceiptItems(priced.items, priced.totalRub);
     const sumReceipt = receiptItems.reduce((s, x) => s + Number(x.amount.value) * Number(x.quantity), 0);
     expect(Math.round(sumReceipt * 100)).toBe(73800);
+  });
+
+  it("разбирает строку ранее опубликованной корзины без cart_items (включая запятые в названиях)", () => {
+    const parsed = parseLegacyProductSummary(
+      "Заказ (2 поз.): Эфиопия Иргачеффе, 250 г x2, Бриошь со скрэмблом, лососем и авокадо x1",
+    );
+    expect(parsed).toEqual([
+      { name: "Эфиопия Иргачеффе, 250 г", qty: 2 },
+      { name: "Бриошь со скрэмблом, лососем и авокадо", qty: 1 },
+    ]);
   });
 
   it("проверяет SHA-1 подпись HTTP-уведомления ЮMoney в официальном порядке полей", () => {

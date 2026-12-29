@@ -41,6 +41,10 @@ export function formatRub(amount: number): string {
   return `${rounded.toLocaleString("ru-RU", isInt ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₽`;
 }
 
+function normKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /** Собирает канонический каталог товаров со всех страниц сайта для серверной проверки цен. */
 export function extractSiteCatalog(pages: { content: unknown }[]): Map<string, CatalogProduct> {
   const catalog = new Map<string, CatalogProduct>();
@@ -48,7 +52,7 @@ export function extractSiteCatalog(pages: { content: unknown }[]): Map<string, C
     const name = String(rawName ?? "").trim();
     const priceRub = parsePriceRub(rawPrice);
     if (!name || priceRub <= 0) return;
-    catalog.set(name.toLowerCase(), { name, priceRub });
+    catalog.set(normKey(name), { name, priceRub });
   };
 
   for (const page of pages) {
@@ -99,6 +103,27 @@ export function applyPromoCode(rawPromo: string | undefined, subtotalRub: number
 }
 
 /**
+ * Разбирает строковое описание корзины («Заказ (2 поз.): Товар А, 250 г x2, Товар Б x1»)
+ * для обратной совместимости с сайтами, опубликованными до появления скрытого поля `cart_items`.
+ */
+export function parseLegacyProductSummary(summary: string): CartItemInput[] {
+  const stripped = summary.trim().replace(/^Заказ\s*\(\d+\s*поз\.\):\s*/i, "");
+  if (!stripped) return [];
+  const out: CartItemInput[] = [];
+  const re = /(.+?)\s+x(\d+)(?:,\s*|$)/gi;
+  let m: RegExpExecArray | null;
+  let consumed = 0;
+  while ((m = re.exec(stripped)) !== null) {
+    if (m.index !== consumed) break;
+    consumed = re.lastIndex;
+    const name = m[1]!.trim();
+    const qty = Number(m[2]);
+    if (name && qty > 0) out.push({ name, qty });
+  }
+  return consumed === stripped.length ? out : [];
+}
+
+/**
  * Рассчитывает итоговую стоимость корзины на сервере по каталогу сайта.
  * Защищает реальные платежи от подмены цены в DevTools.
  */
@@ -114,7 +139,7 @@ export function priceCartItems(
     if (!name || !Number.isFinite(qty) || qty < 1 || qty > 100) {
       throw new Error(`Некорректная позиция заказа: ${name || "без названия"}`);
     }
-    const found = catalog.get(name.toLowerCase());
+    const found = catalog.get(normKey(name));
     if (!found) {
       throw new Error(`Товар «${name}» не найден в актуальном каталоге сайта. Обновите страницу и попробуйте снова`);
     }
