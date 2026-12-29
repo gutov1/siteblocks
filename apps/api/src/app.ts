@@ -7,7 +7,7 @@ import type { Env } from "./env.js";
 import { HttpError } from "./lib/errors.js";
 import { createNotifier, type Notifier } from "./lib/notify.js";
 import { createYooKassaClient, type YooKassaClient } from "./lib/payments.js";
-import { Storage } from "./lib/storage.js";
+import { Storage, TEMPLATE_ASSETS_DIR } from "./lib/storage.js";
 import authPlugin from "./plugins/auth.js";
 import siteHosting from "./plugins/site-hosting.js";
 import { authRoutes } from "./modules/auth/routes.js";
@@ -70,6 +70,15 @@ export async function buildApp({ env, prisma, logger = false, ...overrides }: Ap
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
   // хостинг опубликованных сайтов по заголовку Host — регистрируется до маршрутов API
   await app.register(siteHosting, { prisma, env, storage });
+  // встроенные изображения шаблонов (например, /uploads/templates/kbr/...)
+  await app.register(fastifyStatic, {
+    root: TEMPLATE_ASSETS_DIR,
+    prefix: "/uploads/templates/",
+    decorateReply: false,
+    maxAge: "30d",
+    immutable: true,
+    index: false,
+  });
   // загруженные изображения: имена файлов случайные и не меняются, поэтому кэшируем надолго
   await app.register(fastifyStatic, {
     root: storage.uploadsDir,

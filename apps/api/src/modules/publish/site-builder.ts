@@ -30,7 +30,7 @@ export interface BuiltSite {
   uploads: Set<string>;
 }
 
-const UPLOAD_RE = /\/uploads\/[0-9a-f-]{36}\/([0-9a-f-]{36}\.(?:png|jpg|webp|gif))/g;
+const UPLOAD_RE = /\/uploads\/(?:[0-9a-f-]{36}|templates\/[a-z0-9-]+)\/([0-9a-z-]+\.(?:png|jpg|webp|gif))/g;
 
 export function pagePath(slug: string): string {
   return slug === "index" ? "index.html" : `${slug}/index.html`;
