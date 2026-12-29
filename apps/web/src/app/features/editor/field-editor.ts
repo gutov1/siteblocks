@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, forwardRef, inject, input, output, signal } from '@angular/core';
 import type { FieldDef } from '@siteblocks/blocks';
 import { readApiError } from '../../core/auth.service';
 import { UploadsApi } from '../../core/uploads.api';
@@ -15,7 +15,7 @@ export interface FieldChange {
  */
 @Component({
   selector: 'app-field-editor',
-  imports: [FieldEditor],
+  imports: [forwardRef(() => FieldEditor)],
   templateUrl: './field-editor.html',
   styleUrl: './field-editor.css',
 })
@@ -37,6 +37,15 @@ export class FieldEditor {
   protected items(): Record<string, unknown>[] {
     const v = this.value();
     return Array.isArray(v) ? (v as Record<string, unknown>[]) : [];
+  }
+
+  protected itemTitle(item: Record<string, unknown>, f: FieldDef, index: number): string {
+    for (const key of ['name', 'title', 'label', 'q']) {
+      const val = this.str(item[key]).trim();
+      if (val) return val;
+    }
+    const firstKey = f.itemFields?.[0]?.key ?? '';
+    return this.str(item[firstKey]).trim() || `Элемент ${index + 1}`;
   }
 
   protected emit(value: unknown, path = this.path()): void {

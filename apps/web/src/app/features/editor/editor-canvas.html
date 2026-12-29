@@ -13,6 +13,14 @@
         [cdkDropListSortingDisabled]="true"
         (cdkDropListDropped)="onDrop($event)"
       >
+        @if (store.blocks().length > 0) {
+          <div class="tilda-add-divider top" (click)="$event.stopPropagation()">
+            <button class="tilda-add-circle" type="button" (click)="addBlockAt(0)" title="Добавить блок в начало">
+              <span>+</span>
+            </button>
+          </div>
+        }
+
         @for (block of store.blocks(); track block.id; let i = $index; let last = $last) {
           <div
             class="cv-block"
@@ -23,22 +31,39 @@
             [class.selected]="store.selectedId() === block.id"
             [class.hidden-mobile]="block.hidden?.mobile"
           >
-            <div class="cv-toolbar" (click)="$event.stopPropagation()">
-              <button class="tb handle" type="button" cdkDragHandle title="Перетащить блок" aria-label="Перетащить блок">⠿</button>
-              <span class="tb-title">{{ title(block) }}</span>
-              <button class="tb" type="button" title="Выше" aria-label="Переместить выше" [disabled]="i === 0" (click)="store.selectedId.set(block.id); store.moveSelected(-1)">↑</button>
-              <button class="tb" type="button" title="Ниже" aria-label="Переместить ниже" [disabled]="last" (click)="store.selectedId.set(block.id); store.moveSelected(1)">↓</button>
-              <button class="tb" type="button" title="Копировать" aria-label="Копировать блок" (click)="store.duplicate(block.id)">⧉</button>
-              <button
-                class="tb"
-                type="button"
-                [class.on]="block.hidden?.mobile"
-                [title]="block.hidden?.mobile ? 'Показать на смартфоне' : 'Скрыть на смартфоне'"
-                aria-label="Скрыть на смартфоне"
-                (click)="store.toggleHidden(block.id, 'mobile')"
-              >📱</button>
-              <button class="tb danger" type="button" title="Удалить" aria-label="Удалить блок" (click)="store.remove(block.id)">✕</button>
+            <!-- Плавающая панель управления блоком в стиле Tilda -->
+            <div class="tilda-block-header" (click)="$event.stopPropagation()">
+              <div class="tilda-controls-left">
+                <div class="tilda-code-badge handle" cdkDragHandle title="Зажмите и перетащите блок">
+                  <span class="tilda-handle-dots">⠿</span>
+                  <span class="tilda-code">{{ code(block) }}</span>
+                  <span class="tilda-type-desc tb-title">{{ title(block) }}</span>
+                </div>
+                <button class="tilda-btn tilda-btn-settings" type="button" (click)="openSettings(block)" title="Настройки оформления блока">
+                  <span class="tilda-btn-icon">⚙</span>
+                  <span>Настройки</span>
+                </button>
+                <button class="tilda-btn tilda-btn-content" type="button" (click)="openContent(block)" title="Редактировать контент блока">
+                  <span class="tilda-btn-icon">✏</span>
+                  <span>Контент</span>
+                </button>
+              </div>
+
+              <div class="tilda-controls-right">
+                <button class="tilda-action-btn" type="button" title="Дублировать блок" (click)="store.duplicate(block.id)">⧉</button>
+                <button class="tilda-action-btn" type="button" title="Удалить блок" (click)="store.remove(block.id)">🗑</button>
+                <button
+                  class="tilda-action-btn"
+                  type="button"
+                  [class.on]="block.hidden?.mobile"
+                  [title]="block.hidden?.mobile ? 'Показать на смартфоне' : 'Скрыть на смартфоне'"
+                  (click)="store.toggleHidden(block.id, 'mobile')"
+                >⏻</button>
+                <button class="tilda-action-btn" type="button" title="Поднять выше" [disabled]="i === 0" (click)="store.selectedId.set(block.id); store.moveSelected(-1)">↑</button>
+                <button class="tilda-action-btn" type="button" title="Опустить ниже" [disabled]="last" (click)="store.selectedId.set(block.id); store.moveSelected(1)">↓</button>
+              </div>
             </div>
+
             @if (block.hidden?.mobile) {
               <div class="hidden-badge">скрыт на смартфоне</div>
             }
@@ -48,12 +73,19 @@
               (click)="onContentClick($event, block)"
               (dblclick)="onContentDblClick($event, block)"
             ></div>
-            <div *cdkDragPreview class="drag-chip">⠿ {{ title(block) }}</div>
+            <div *cdkDragPreview class="drag-chip">⠿ {{ code(block) }} {{ title(block) }}</div>
+
+            <!-- Разделитель с кнопкой добавления блока -->
+            <div class="tilda-add-divider" (click)="$event.stopPropagation()">
+              <button class="tilda-add-circle" type="button" (click)="addBlockAt(i + 1)" title="Добавить блок [⇧ A]">
+                <span>+</span>
+              </button>
+            </div>
           </div>
         } @empty {
           <div class="empty">
-            <div class="empty-icon">▦</div>
-            <p>Перетащите сюда блок из панели слева<br />или кликните по нему</p>
+            <button type="button" class="tilda-add-circle large" (click)="addBlockAt(0)" title="Добавить первый блок">+</button>
+            <p>Нажмите <strong>+</strong> или выберите блок в библиотеке слева,<br />чтобы начать создавать сайт</p>
           </div>
         }
       </div>

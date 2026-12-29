@@ -1,10 +1,10 @@
 @if (loadError()) {
-  <div class="center">
-    <p class="form-error">{{ loadError() }}</p>
-    <a routerLink="/">← К списку сайтов</a>
+  <div class="center" style="padding: 60px 20px; text-align: center;">
+    <p class="form-error" style="margin-bottom: 16px;">{{ loadError() }}</p>
+    <a routerLink="/" class="btn btn-ghost">← К списку сайтов</a>
   </div>
 } @else if (store.site(); as site) {
-  <div class="editor">
+  <div class="editor" [class.has-inspector]="!!store.selected()">
     <header class="bar">
       <a class="back" routerLink="/" title="К списку сайтов">←</a>
       <div class="site-name">
@@ -74,17 +74,152 @@
       <div class="tabs">
         <button type="button" [class.active]="leftTab() === 'blocks'" (click)="leftTab.set('blocks')">Блоки</button>
         <button type="button" [class.active]="leftTab() === 'pages'" (click)="leftTab.set('pages')">Страницы ({{ site.pages.length }})</button>
+        <button type="button" [class.active]="leftTab() === 'style'" (click)="leftTab.set('style')">Стиль сайта</button>
       </div>
       @if (leftTab() === 'blocks') {
         <app-block-palette />
-      } @else {
+      } @else if (leftTab() === 'pages') {
         <app-pages-panel />
+      } @else if (leftTab() === 'style') {
+        <app-inspector />
       }
     </aside>
 
     <app-editor-canvas class="center-col" />
 
-    <app-inspector class="right" />
+    @if (store.selected()) {
+      <app-inspector class="right" />
+    }
+
+    <!-- Выдвижная левая шторка настроек и контента блока в стиле Tilda -->
+    @if (store.editDrawerOpen() && store.selected(); as block) {
+      <div class="tilda-drawer-backdrop" (click)="store.closeBlockEdit()"></div>
+      <aside class="tilda-edit-drawer" role="dialog" aria-labelledby="tilda-drawer-title">
+        <div class="tilda-drawer-topbar">
+          <div class="tilda-topbar-left">
+            <button class="tilda-btn-dark" type="button" (click)="saveAndKeep()">Сохранить</button>
+            <button class="tilda-btn-coral" type="button" (click)="store.closeBlockEdit()">Сохранить и закрыть</button>
+          </div>
+          <button class="tilda-drawer-close" type="button" (click)="store.closeBlockEdit()" title="Закрыть (Esc)">✕</button>
+        </div>
+
+        <div class="tilda-drawer-tabs">
+          <button
+            type="button"
+            class="tilda-tab"
+            [class.active]="store.editDrawerTab() === 'content'"
+            (click)="store.editDrawerTab.set('content')"
+          >Контент</button>
+          <button
+            type="button"
+            class="tilda-tab"
+            [class.active]="store.editDrawerTab() === 'settings'"
+            (click)="store.editDrawerTab.set('settings')"
+          >Настройки</button>
+        </div>
+
+        <div class="tilda-drawer-body">
+          @if (store.editDrawerTab() === 'content') {
+            @if (selectedBlockDef(); as def) {
+              <div class="tilda-form-head">
+                <span class="tilda-code-badge-small">{{ block.code ?? def.code }}</span>
+                <h4 id="tilda-drawer-title">{{ def.title }}</h4>
+              </div>
+              <p class="muted small">{{ def.description }}</p>
+
+              @for (f of def.fields; track f.key) {
+                <app-field-editor
+                  [field]="f"
+                  [value]="selectedBlockProps()[f.key]"
+                  [path]="f.key"
+                  (changed)="onFieldChanged(block.id, $event)"
+                />
+              }
+            }
+          } @else {
+            <div class="tilda-settings-section">
+              <h5>Цвет и фон блока</h5>
+              <div class="tilda-field">
+                <label>Цвет фона блока</label>
+                <div class="color-row">
+                  <input
+                    type="color"
+                    [value]="block.styles?.customBg || '#ffffff'"
+                    (input)="setBlockBg(block.id, $any($event.target).value)"
+                  />
+                  <input
+                    type="text"
+                    class="hex-input"
+                    [value]="block.styles?.customBg || ''"
+                    (change)="setBlockBg(block.id, $any($event.target).value)"
+                    placeholder="По умолчанию (из темы)"
+                  />
+                  @if (block.styles?.customBg) {
+                    <button type="button" class="reset-btn" (click)="setBlockBg(block.id, '')" title="Сбросить">✕</button>
+                  }
+                </div>
+              </div>
+
+              <div class="tilda-field">
+                <label>Цвет текста в блоке</label>
+                <div class="color-row">
+                  <input
+                    type="color"
+                    [value]="block.styles?.customTextColor || '#0f172a'"
+                    (input)="setBlockTextColor(block.id, $any($event.target).value)"
+                  />
+                  <input
+                    type="text"
+                    class="hex-input"
+                    [value]="block.styles?.customTextColor || ''"
+                    (change)="setBlockTextColor(block.id, $any($event.target).value)"
+                    placeholder="По умолчанию (из темы)"
+                  />
+                  @if (block.styles?.customTextColor) {
+                    <button type="button" class="reset-btn" (click)="setBlockTextColor(block.id, '')" title="Сбросить">✕</button>
+                  }
+                </div>
+              </div>
+
+              <h5>Отступы блока</h5>
+              <div class="tilda-field">
+                <label>Отступ сверху: {{ block.styles?.paddingTop ?? 60 }} px</label>
+                <input
+                  type="range"
+                  min="0"
+                  max="160"
+                  step="10"
+                  [value]="block.styles?.paddingTop ?? 60"
+                  (input)="setBlockPadding(block.id, 'paddingTop', +$any($event.target).value)"
+                />
+              </div>
+              <div class="tilda-field">
+                <label>Отступ снизу: {{ block.styles?.paddingBottom ?? 60 }} px</label>
+                <input
+                  type="range"
+                  min="0"
+                  max="160"
+                  step="10"
+                  [value]="block.styles?.paddingBottom ?? 60"
+                  (input)="setBlockPadding(block.id, 'paddingBottom', +$any($event.target).value)"
+                />
+              </div>
+
+              <h5>Отображение на устройствах</h5>
+              <div class="toggles">
+                <label><input type="checkbox" [checked]="!!block.hidden?.mobile" (change)="store.toggleHidden(block.id, 'mobile')" /> Скрыть на смартфоне</label>
+                <label><input type="checkbox" [checked]="!!block.hidden?.desktop" (change)="store.toggleHidden(block.id, 'desktop')" /> Скрыть на компьютере</label>
+              </div>
+
+              <div class="tilda-block-actions">
+                <button class="btn btn-ghost" type="button" (click)="store.duplicate(block.id)">Дублировать блок</button>
+                <button class="btn btn-ghost danger" type="button" (click)="store.remove(block.id); store.closeBlockEdit()">Удалить блок</button>
+              </div>
+            </div>
+          }
+        </div>
+      </aside>
+    }
   </div>
 
   @if (versionsOpen()) {

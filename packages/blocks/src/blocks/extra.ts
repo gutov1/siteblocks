@@ -11,6 +11,7 @@ const ANCHOR = (placeholder: string) =>
 
 export const gallery: BlockDefinition = {
   type: "gallery",
+  code: "GL01",
   title: "Галерея",
   category: "media",
   description: "Сетка фотографий работ, интерьера или товаров",
@@ -48,6 +49,7 @@ export const gallery: BlockDefinition = {
 
 export const prices: BlockDefinition = {
   type: "prices",
+  code: "PR01",
   title: "Цены",
   category: "content",
   description: "Прайс-лист: услуги и стоимость",
@@ -100,6 +102,7 @@ export const prices: BlockDefinition = {
 
 export const steps: BlockDefinition = {
   type: "steps",
+  code: "ST01",
   title: "Этапы работы",
   category: "content",
   description: "Пронумерованные шаги: как проходит работа с клиентом",
@@ -143,6 +146,7 @@ export const steps: BlockDefinition = {
 
 export const testimonials: BlockDefinition = {
   type: "testimonials",
+  code: "TS01",
   title: "Отзывы",
   category: "content",
   description: "Отзывы клиентов с именами",
@@ -189,6 +193,7 @@ export const testimonials: BlockDefinition = {
 
 export const faq: BlockDefinition = {
   type: "faq",
+  code: "FQ01",
   title: "Вопросы и ответы",
   category: "content",
   description: "Раскрывающиеся ответы на частые вопросы",
@@ -232,6 +237,7 @@ export const faq: BlockDefinition = {
 
 export const team: BlockDefinition = {
   type: "team",
+  code: "TM01",
   title: "Команда",
   category: "content",
   description: "Сотрудники с фотографиями и должностями",
@@ -278,6 +284,7 @@ export const team: BlockDefinition = {
 
 export const cta: BlockDefinition = {
   type: "cta",
+  code: "CT01",
   title: "Призыв к действию",
   category: "cover",
   description: "Яркая полоса с заголовком и кнопкой",
@@ -317,6 +324,7 @@ const FIELD_TYPES = [
  */
 export const form: BlockDefinition = {
   type: "form",
+  code: "BF502N",
   title: "Форма заявки",
   category: "forms",
   description: "Поля для имени, телефона и сообщения; заявки приходят владельцу сайта",

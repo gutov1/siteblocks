@@ -106,7 +106,7 @@ export async function buildApp({ env, prisma, logger = false, ...overrides }: Ap
   await app.register(exportRoutes, { prefix: "/api", exports: createExportService({ prisma, env, storage, publish }) });
   await app.register(domainsRoutes, { prefix: "/api", domains });
   await app.register(billingRoutes, { prefix: "/api/billing", billing });
-  await app.register(formsRoutes, { prefix: "/api", forms });
+  await app.register(formsRoutes, { prefix: "/api", forms, env });
 
   app.addHook("onClose", async () => {
     await prisma.$disconnect();

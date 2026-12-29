@@ -23,7 +23,7 @@ export class CreateSiteDialog {
   readonly created = output<SiteDetail>();
   readonly closed = output<void>();
 
-  protected name = '';
+  protected name = 'Мой сайт';
   protected readonly templates = signal<TemplateSummary[]>([]);
   protected readonly category = signal<string>('all');
   /** null — пустой сайт */
@@ -50,18 +50,15 @@ export class CreateSiteDialog {
   protected pick(t: TemplateSummary | null): void {
     if (t && this.locked(t)) return;
     this.selected.set(t?.id ?? null);
-    if (t && !this.name.trim()) this.name = t.name;
+    this.name = t ? t.name : 'Мой сайт';
   }
 
   protected async create(): Promise<void> {
-    if (!this.name.trim()) {
-      this.error.set({ message: 'Введите название сайта' });
-      return;
-    }
+    const finalName = this.name.trim() || (this.selected() ? 'Новый сайт' : 'Мой сайт');
     this.busy.set(true);
     this.error.set(null);
     try {
-      this.created.emit(await this.api.create(this.name.trim(), this.selected()));
+      this.created.emit(await this.api.create(finalName, this.selected()));
     } catch (err) {
       const e = readApiError(err);
       this.error.set({ message: e.message, code: e.code });

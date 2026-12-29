@@ -52,6 +52,20 @@ export class DashboardPage {
 
   protected async onCreated(site: SiteDetail): Promise<void> {
     this.creating.set(false);
+    this.sites.update((list) => {
+      const summary: SiteSummary = {
+        id: site.id,
+        name: site.name,
+        subdomain: site.subdomain,
+        status: site.status,
+        pagesCount: site.pages.length,
+        templateName: null,
+        publishedAt: site.publishedAt,
+        updatedAt: site.updatedAt,
+      };
+      return list ? [summary, ...list.filter((s) => s.id !== site.id)] : [summary];
+    });
+    void this.load();
     await this.router.navigate(['/sites', site.id, 'edit']);
   }
 

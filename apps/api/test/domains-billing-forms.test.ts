@@ -176,4 +176,57 @@ describe("формы и заявки (UC-10, UC-11, UC-13)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain("Спасибо");
   });
+
+  it("быстрая форма в одну строку (form_inline) также принимает заявки", async () => {
+    const ctx = await userWithSite();
+    const form = createBlock("form_inline");
+    await req(ctx.cookie, "PUT", `/api/sites/${ctx.site.id}/pages/${ctx.site.pages[0].id}/content`, { content: [form] });
+    const ok = await post(ctx.site.id, { _block: form.id, _consent: "on", f0: "Максим", f1: "+79009998877" });
+    expect(ok.statusCode).toBe(200);
+    const list = (await req(ctx.cookie, "GET", `/api/sites/${ctx.site.id}/submissions`)).json().submissions;
+    expect(list).toHaveLength(1);
+    expect(list[0].data["Ваше имя"]).toBe("Максим");
+  });
+
+  it("принимает заказ из корзины, создает страницу оплаты и подтверждает платеж", async () => {
+    const { cookie, site } = await userWithSite();
+    const orderRes = await app.inject({
+      method: "POST",
+      url: `/api/public/forms/order/${site.id}`,
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({
+        _block: "cart",
+        product_name: "Заказ (1 поз.): Caffè Latte x2",
+        product_price: "580 ₽",
+        customer_name: "Елена",
+        customer_phone: "+79005554433",
+        customer_delivery: "Курьерская доставка",
+        customer_address: "ул. Ленина, 10",
+      }).toString(),
+    });
+    expect(orderRes.statusCode).toBe(303);
+    const payUrl = orderRes.headers.location!;
+    expect(payUrl).toMatch(/^\/api\/public\/pay\//);
+
+    const payPage = await app.inject({ method: "GET", url: payUrl });
+    expect(payPage.statusCode).toBe(200);
+    expect(payPage.body).toContain("Caffè Latte x2");
+    expect(payPage.body).toContain("580 ₽");
+
+    const confirm = await app.inject({
+      method: "POST",
+      url: `${payUrl}/confirm`,
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({ method: "СБП (Система быстрых платежей)" }).toString(),
+    });
+    expect(confirm.statusCode).toBe(200);
+    expect(confirm.body).toContain("Заказ успешно оплачен");
+    expect(confirm.body).toContain("Вернуться в магазин");
+
+    const list = (await req(cookie, "GET", `/api/sites/${site.id}/submissions`)).json().submissions;
+    expect(list).toHaveLength(1);
+    expect(list[0].data["Статус"]).toBe("Оплачено");
+    expect(list[0].data["Способ оплаты"]).toBe("СБП (Система быстрых платежей)");
+    expect(sent.some((m) => m.channel === "email" && m.text.includes("580 ₽"))).toBe(true);
+  });
 });

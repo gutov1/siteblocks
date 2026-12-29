@@ -42,6 +42,11 @@ const pendingKey = (pageId: string) => `sb:pending:${pageId}`;
 export class EditorStore {
   private readonly api = inject(SitesApi);
 
+  readonly libraryOpen = signal(false);
+  readonly libraryIndex = signal(0);
+  readonly editDrawerOpen = signal(false);
+  readonly editDrawerTab = signal<'content' | 'settings'>('content');
+
   // ------------------------------------------------------------------ состояние
   readonly site = signal<SiteDetail | null>(null);
   readonly pageId = signal<string | null>(null);
@@ -101,9 +106,9 @@ export class EditorStore {
     let blocks = page?.content ?? [];
     // FR3-6: если в браузере остались несохраненные изменения (например, пропала сеть) — восстанавливаем их
     if (page) {
-      const raw = localStorage.getItem(pendingKey(page.id));
-      if (raw) {
-        try {
+      try {
+        const raw = localStorage.getItem(pendingKey(page.id));
+        if (raw) {
           const pending = JSON.parse(raw) as { content: Block[]; at: number };
           if (pending.at > Date.parse(page.updatedAt)) {
             blocks = pending.content;
@@ -112,9 +117,9 @@ export class EditorStore {
           } else {
             localStorage.removeItem(pendingKey(page.id));
           }
-        } catch {
-          localStorage.removeItem(pendingKey(page.id));
         }
+      } catch {
+        // Игнорируем ошибки доступа к localStorage
       }
     }
     this.blocks.set(blocks);
@@ -199,6 +204,44 @@ export class EditorStore {
     this.commit(
       { blocks: this.blocks().map((b) => (b.id === id ? { ...b, props: setByPath(b.props, path, value) } : b)) },
       `${id}:${path}`,
+    );
+  }
+
+  openBlockEdit(id: string, tab: 'content' | 'settings' = 'content'): void {
+    this.selectedId.set(id);
+    this.editDrawerTab.set(tab);
+    this.editDrawerOpen.set(true);
+    this.libraryOpen.set(false);
+  }
+
+  closeBlockEdit(): void {
+    this.editDrawerOpen.set(false);
+    this.selectedId.set(null);
+  }
+
+  openLibrary(index?: number): void {
+    this.libraryIndex.set(index ?? this.blocks().length);
+    this.libraryOpen.set(true);
+    this.editDrawerOpen.set(false);
+  }
+
+  closeLibrary(): void {
+    this.libraryOpen.set(false);
+  }
+
+  insertBlockAtLibrary(type: string): void {
+    this.insertBlock(type, this.libraryIndex());
+    this.libraryOpen.set(false);
+  }
+
+  updateBlockStyles(id: string, styles: Partial<import('@siteblocks/blocks').BlockStyleOverrides>): void {
+    this.commit(
+      {
+        blocks: this.blocks().map((b) =>
+          b.id === id ? { ...b, styles: { ...(b.styles ?? {}), ...styles } } : b,
+        ),
+      },
+      `${id}:styles`,
     );
   }
 

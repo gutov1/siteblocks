@@ -28,7 +28,7 @@ export const routes: Routes = [
     path: 'sites/:siteId/submissions',
     canActivate: [authGuard],
     loadComponent: () => import('./features/submissions/submissions-page').then((m) => m.SubmissionsPage),
-    title: 'Заявки — SiteBlocks',
+    title: 'Заказы и заявки — SiteBlocks',
   },
   {
     path: 'billing',

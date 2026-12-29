@@ -43,6 +43,7 @@ export function buildSite(input: BuildInput): BuiltSite {
   const allBlocks = input.pages.flatMap((p) => p.content);
 
   files.set("styles.css", siteCss(input.theme, allBlocks));
+  const cssSuffix = input.mode === "publish" ? `?v=${Date.now()}` : "";
 
   for (const page of input.pages) {
     const depth = page.slug === "index" ? "" : "../";
@@ -53,7 +54,7 @@ export function buildSite(input: BuildInput): BuiltSite {
       pageTitle: page.title,
       seo: page.seo,
       blocks: page.content,
-      cssHref: `${depth}styles.css`,
+      cssHref: `${depth}styles.css${cssSuffix}`,
       formEndpoint: input.formEndpoint,
       canonicalUrl: input.mode === "publish" ? url : undefined,
     });

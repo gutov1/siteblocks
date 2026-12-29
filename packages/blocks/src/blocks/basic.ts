@@ -25,11 +25,29 @@ export const ALIGN = [
   { value: "center", label: "По центру" },
 ];
 
+export const HEADER_CART_OPTIONS = [
+  { value: "auto", label: "Авто (если на странице есть товары)" },
+  { value: "always", label: "Показывать всегда" },
+  { value: "never", label: "Скрыть" },
+];
+
+export function shouldShowHeaderCart(p: Record<string, unknown>, ctx: RenderContext): boolean {
+  const mode = p["showCart"];
+  if (mode === true || mode === "always") return true;
+  if (mode === false || mode === "never") return false;
+  return Boolean(ctx.hasCommerce);
+}
+
+export function headerCartButtonHtml(): string {
+  return `<button type="button" class="sb-header-cart sb-cart-toggle" aria-label="Открыть корзину"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg><span class="sb-cart-badge sb-cart-count">0</span></button>`;
+}
+
 export const header: BlockDefinition = {
   type: "header",
+  code: "ME101",
   title: "Шапка",
   category: "header",
-  description: "Название сайта, меню и кнопка",
+  description: "Название сайта, меню, кнопка и корзина покупок",
   fields: [
     { key: "logo", label: "Название / логотип", kind: "text" },
     {
@@ -42,6 +60,7 @@ export const header: BlockDefinition = {
         { key: "url", label: "Ссылка", kind: "url", placeholder: "#contacts" },
       ],
     },
+    { key: "showCart", label: "Значок корзины в шапке", kind: "select", options: HEADER_CART_OPTIONS },
     { key: "buttonText", label: "Текст кнопки", kind: "text" },
     { key: "buttonUrl", label: "Ссылка кнопки", kind: "url" },
   ],
@@ -52,27 +71,43 @@ export const header: BlockDefinition = {
       { label: "О нас", url: "#about" },
       { label: "Контакты", url: "#contacts" },
     ],
+    showCart: "auto",
     buttonText: "Записаться",
     buttonUrl: "#contacts",
   },
   css: `
-.sb-header{background:var(--sb-bg);border-bottom:1px solid rgba(0,0,0,.08)}
-.sb-header .sb-wrap{display:flex;align-items:center;gap:24px;min-height:72px}
+.sb-header{background:var(--sb-bg);border-bottom:1px solid rgba(0,0,0,.08);position:relative;z-index:30}
+.sb-header .sb-wrap{display:flex;align-items:center;gap:20px;min-height:72px}
 .sb-header-logo{font-weight:700;font-size:20px;margin-right:auto}
 .sb-header-nav{display:flex;gap:24px}
-.sb-header-nav a{color:inherit;text-decoration:none;opacity:.8}
+.sb-header-nav a{color:inherit;text-decoration:none;opacity:.8;font-weight:500;transition:opacity .15s}
 .sb-header-nav a:hover{opacity:1}
+.sb-header-actions{display:flex;align-items:center;gap:14px}
+.sb-header-cart{
+  display:inline-flex;align-items:center;justify-content:center;position:relative;
+  width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.04);border:1px solid rgba(0,0,0,.08);
+  cursor:pointer;color:inherit;transition:all .18s ease;padding:0;
+}
+.sb-header-cart:hover{background:rgba(0,0,0,.08);transform:scale(1.05)}
+.sb-cart-badge{
+  position:absolute;top:-4px;right:-4px;background:var(--sb-primary);color:#fff;
+  font-size:11px;font-weight:800;min-width:18px;height:18px;padding:0 4px;border-radius:999px;
+  display:grid;place-items:center;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.2);
+}
 @container sbsite (max-width:767px){.sb-header-nav{display:none}.sb-header .sb-wrap{min-height:60px}}`,
   render(p, ctx) {
     const links = list(p, "links")
       .map((l, i) => text(ctx, "a", `links.${i}.label`, l.label, `href="${safeUrl(l.url)}"`))
       .join("");
-    return `<header class="sb-header"><div class="sb-wrap">${text(ctx, "div", "logo", p.logo, 'class="sb-header-logo"')}<nav class="sb-header-nav">${links}</nav>${button(ctx, "buttonText", str(p, "buttonText"), str(p, "buttonUrl"))}</div></header>`;
+    const cartBtn = shouldShowHeaderCart(p, ctx) ? headerCartButtonHtml() : "";
+    const mainBtn = button(ctx, "buttonText", str(p, "buttonText"), str(p, "buttonUrl"));
+    return `<header class="sb-header"><div class="sb-wrap">${text(ctx, "div", "logo", p.logo, 'class="sb-header-logo"')}<nav class="sb-header-nav">${links}</nav><div class="sb-header-actions">${mainBtn}${cartBtn}</div></div></header>`;
   },
 };
 
 export const hero: BlockDefinition = {
   type: "hero",
+  code: "CR01",
   title: "Обложка",
   category: "cover",
   description: "Крупный заголовок, подзаголовок, кнопка и фоновое изображение",
@@ -82,6 +117,7 @@ export const hero: BlockDefinition = {
     { key: "buttonText", label: "Текст кнопки", kind: "text" },
     { key: "buttonUrl", label: "Ссылка кнопки", kind: "url" },
     { key: "image", label: "Фоновое изображение (URL)", kind: "image" },
+    { key: "textColor", label: "Цвет текста", kind: "color" },
     { key: "align", label: "Выравнивание", kind: "select", options: ALIGN },
     { key: "dark", label: "Затемнить фон", kind: "toggle" },
   ],
@@ -91,12 +127,14 @@ export const hero: BlockDefinition = {
     buttonText: "Оставить заявку",
     buttonUrl: "#contacts",
     image: "",
+    textColor: "",
     align: "center",
     dark: true,
   },
   css: `
 .sb-hero{position:relative;padding:calc(var(--sb-section)*1.4) 0;background-size:cover;background-position:center;background-color:var(--sb-surface)}
 .sb-hero.is-dark{color:#fff}
+.sb-hero.has-custom-color, .sb-hero.has-custom-color h1, .sb-hero.has-custom-color p {color:inherit !important}
 .sb-hero.is-dark::before{content:"";position:absolute;inset:0;background:rgba(10,14,22,.55)}
 .sb-hero .sb-wrap{position:relative}
 .sb-hero.is-center .sb-wrap{text-align:center}
@@ -106,14 +144,19 @@ export const hero: BlockDefinition = {
 @container sbsite (max-width:767px){.sb-hero{padding:var(--sb-section) 0}.sb-hero h1{font-size:32px}.sb-hero p{font-size:17px}}`,
   render(p, ctx) {
     const img = str(p, "image");
-    const cls = ["sb-hero", p.dark ? "is-dark" : "", p.align === "center" ? "is-center" : ""].filter(Boolean).join(" ");
-    const bg = img ? ` style="background-image:url('${image(img)}')"` : "";
+    const customColor = str(p, "textColor");
+    const cls = ["sb-hero", p.dark ? "is-dark" : "", customColor ? "has-custom-color" : "", p.align === "center" ? "is-center" : ""].filter(Boolean).join(" ");
+    const styles: string[] = [];
+    if (img) styles.push(`background-image:url('${image(img)}')`);
+    if (customColor) styles.push(`color:${customColor} !important`);
+    const bg = styles.length ? ` style="${styles.join(";")}"` : "";
     return `<section class="${cls}"${bg}><div class="sb-wrap">${text(ctx, "h1", "title", p.title, "", { multiline: true })}${text(ctx, "p", "subtitle", p.subtitle, "", { multiline: true })}${button(ctx, "buttonText", str(p, "buttonText"), str(p, "buttonUrl"))}</div></section>`;
   },
 };
 
 export const textBlock: BlockDefinition = {
   type: "text",
+  code: "TX01",
   title: "Текст",
   category: "content",
   description: "Заголовок раздела и абзац текста",
@@ -143,6 +186,7 @@ export const textBlock: BlockDefinition = {
 
 export const features: BlockDefinition = {
   type: "features",
+  code: "FE01",
   title: "Преимущества",
   category: "content",
   description: "Карточки с преимуществами или услугами в несколько колонок",
@@ -204,6 +248,7 @@ export const features: BlockDefinition = {
 
 export const imageBlock: BlockDefinition = {
   type: "image",
+  code: "IM01",
   title: "Изображение",
   category: "media",
   description: "Изображение с подписью",
@@ -238,6 +283,7 @@ export const imageBlock: BlockDefinition = {
 
 export const contacts: BlockDefinition = {
   type: "contacts",
+  code: "CN01",
   title: "Контакты",
   category: "contacts",
   description: "Телефон, e-mail, адрес и часы работы",
@@ -275,6 +321,7 @@ export const contacts: BlockDefinition = {
 
 export const footer: BlockDefinition = {
   type: "footer",
+  code: "FT101",
   title: "Подвал",
   category: "footer",
   description: "Копирайт и дополнительные ссылки",

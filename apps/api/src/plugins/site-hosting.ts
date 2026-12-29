@@ -77,9 +77,9 @@ export default fp<{ prisma: PrismaClient; env: Env; storage: Storage }>(async (a
       .header("Referrer-Policy", "strict-origin-when-cross-origin")
       .header(
         "Content-Security-Policy",
-        `default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src ${env.PUBLIC_API_URL}; form-action ${env.PUBLIC_API_URL}; frame-ancestors 'self'`,
+        `default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://rutube.ru; connect-src ${env.PUBLIC_API_URL}; form-action ${env.PUBLIC_API_URL}; frame-ancestors 'self'`,
       )
-      .header("Cache-Control", ext === ".html" ? "no-cache" : "public, max-age=300")
+      .header("Cache-Control", ext === ".html" || ext === ".css" ? "no-cache" : "public, max-age=300")
       .type(TYPES[ext] ?? "application/octet-stream")
       .send(body);
   });

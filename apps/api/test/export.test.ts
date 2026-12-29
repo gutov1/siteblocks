@@ -42,7 +42,14 @@ describe("экспорт (UC-9)", () => {
   it("формирует ZIP с валидным HTML, стилями и отчетом проверки (FR9-1, FR9-2, FR9-3)", async () => {
     const { cookie, site, userId } = await userWithSite();
     await makePlan(prisma, userId, "pro");
-    const types = ["header", "hero", "features", "prices", "faq", "testimonials", "gallery", "team", "steps", "cta", "form", "contacts", "image", "text", "footer"];
+    const types = [
+      "header", "header_centered", "hero", "hero_split", "banner_promo",
+      "features", "about_split", "stats", "partners", "prices", "faq",
+      "testimonials", "gallery", "portfolio_cards", "video_embed", "team",
+      "steps", "cta", "catalog", "product_card", "product_list",
+      "pricing_plans", "cart_banner", "form", "form_inline",
+      "contacts", "contacts_map", "image", "text", "footer", "footer_columns",
+    ];
     await app.inject({
       method: "PUT",
       url: `/api/sites/${site.id}/pages/${site.pages[0].id}/content`,

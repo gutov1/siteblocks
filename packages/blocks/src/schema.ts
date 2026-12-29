@@ -9,6 +9,16 @@ export const BlockSchema = z.object({
   id: z.string().min(1).max(64),
   type: z.string().refine(isKnownType, { message: "Неизвестный тип блока" }),
   props: z.record(z.string(), z.unknown()),
+  code: z.string().max(32).optional(),
+  styles: z
+    .object({
+      customBg: z.string().max(64).optional(),
+      customTextColor: z.string().max(64).optional(),
+      paddingTop: z.number().int().min(0).max(300).optional(),
+      paddingBottom: z.number().int().min(0).max(300).optional(),
+      containerWidth: z.enum(["100%", "boxed"]).optional(),
+    })
+    .optional(),
   hidden: z.object({ desktop: z.boolean().optional(), mobile: z.boolean().optional() }).optional(),
 });
 

@@ -1,13 +1,12 @@
 import {
   CdkDrag,
   CdkDragHandle,
-  CdkDragPlaceholder,
   CdkDragPreview,
   CdkDropList,
   type CdkDragDrop,
 } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { getBlockDef, getByPath, renderBlock, themeVars, type Block } from '@siteblocks/blocks';
 import { SiteCssService } from '../../shared/site-css.service';
@@ -35,7 +34,7 @@ const DEVICE_WIDTH = { desktop: null, tablet: 768, mobile: 375 } as const;
  */
 @Component({
   selector: 'app-editor-canvas',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, CdkDragPreview, CdkDragPlaceholder, CdkScrollable],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, CdkDragPreview, CdkScrollable],
   templateUrl: './editor-canvas.html',
   styleUrl: './editor-canvas.css',
 })
@@ -49,12 +48,16 @@ export class EditorCanvas {
     return theme ? themeVars(theme) : {};
   });
 
+  protected readonly hasCommerce = computed(() =>
+    this.store.blocks().some((b) => getBlockDef(b.type)?.category === 'commerce'),
+  );
+
   /**
-   * Кэш HTML по объекту блока. Блоки неизменяемые: при правке создается новый объект,
-   * а у нетронутых блоков объект прежний — значит, их HTML не пересоздается и Angular
-   * не трогает их DOM. Это важно для скорости отклика (PER-2).
+   * Кэш HTML по объекту блока. Две карты (с товарами на странице и без них), чтобы
+   * иконка корзины в шапке мгновенно появлялась при добавлении товарного блока.
    */
   private readonly cache = new WeakMap<Block, SafeHtml>();
+  private readonly cacheCommerce = new WeakMap<Block, SafeHtml>();
   private editing: { el: HTMLElement; blockId: string; field: string; original: string } | null = null;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -77,9 +80,11 @@ export class EditorCanvas {
       } else {
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('touchmove', onMove);
-        this.indicatorTop.set(null);
+        if (untracked(() => this.indicatorTop()) !== null) {
+          this.indicatorTop.set(null);
+        }
       }
-    });
+    }, { allowSignalWrites: true });
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('touchmove', onMove);
@@ -109,18 +114,41 @@ export class EditorCanvas {
   }
 
   protected html(block: Block): SafeHtml {
-    let html = this.cache.get(block);
+    const hasCommerce = this.hasCommerce();
+    const map = hasCommerce ? this.cacheCommerce : this.cache;
+    let html = map.get(block);
     if (!html) {
-      const raw = renderBlock(block, { mode: 'editor', siteName: this.store.site()?.name ?? '', siteId: this.store.site()?.id });
+      const raw = renderBlock(block, {
+        mode: 'editor',
+        siteName: this.store.site()?.name ?? '',
+        siteId: this.store.site()?.id,
+        hasCommerce,
+      });
       // HTML создан нашим рендерером с экранированием (см. site-preview.ts) — встроенная очистка не нужна
       html = this.sanitizer.bypassSecurityTrustHtml(raw);
-      this.cache.set(block, html);
+      map.set(block, html);
     }
     return html;
   }
 
+  protected code(block: Block): string {
+    return block.code ?? getBlockDef(block.type)?.code ?? block.type.toUpperCase();
+  }
+
   protected title(block: Block): string {
     return getBlockDef(block.type)?.title ?? block.type;
+  }
+
+  protected openSettings(block: Block): void {
+    this.store.openBlockEdit(block.id, 'settings');
+  }
+
+  protected openContent(block: Block): void {
+    this.store.openBlockEdit(block.id, 'content');
+  }
+
+  protected addBlockAt(index: number): void {
+    this.store.openLibrary(index);
   }
 
   protected onDrop(event: CdkDragDrop<Block[], unknown, string>): void {
@@ -143,20 +171,29 @@ export class EditorCanvas {
     // ссылки, кнопки и формы на холсте не должны срабатывать
     if (target.closest('a, button, form, summary')) event.preventDefault();
     this.store.selectedId.set(block.id);
+
+    const el = target.closest<HTMLElement>('[data-sb-field]');
+    if (el && !this.editing) {
+      this.startEditing(el, block);
+    }
   }
 
-  protected onContentDblClick(event: MouseEvent, block: Block): void {
-    const el = (event.target as HTMLElement).closest<HTMLElement>('[data-sb-field]');
-    if (!el || this.editing) return;
-    event.preventDefault();
-    const field = el.dataset['sbField']!;
+  private startEditing(el: HTMLElement, block: Block): void {
+    const field = el.dataset['sbField'];
+    if (!field) return;
     this.editing = { el, blockId: block.id, field, original: el.innerText };
     el.setAttribute('contenteditable', 'plaintext-only');
     el.classList.add('sb-editing');
     el.focus();
-    document.getSelection()?.selectAllChildren(el);
     el.addEventListener('blur', this.finishEditing, { once: true });
     el.addEventListener('keydown', this.onEditKeydown);
+  }
+
+  protected onContentDblClick(event: MouseEvent, block: Block): void {
+    const el = (event.target as HTMLElement).closest<HTMLElement>('[data-sb-field]');
+    if (!el) return;
+    if (!this.editing) this.startEditing(el, block);
+    document.getSelection()?.selectAllChildren(el);
   }
 
   private readonly onEditKeydown = (e: KeyboardEvent): void => {

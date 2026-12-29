@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BLOCKS,
+  CATEGORIES,
   DEFAULT_THEME,
   PageContentSchema,
   contrastRatio,
@@ -53,14 +54,60 @@ describe("рендеринг блоков", () => {
   });
 
   it("форма содержит согласие на обработку ПДн и ловушку для ботов (FR10-2, FR13-2)", () => {
-    const html = renderBlock(createBlock("form"), publish);
-    expect(html).toContain('name="_consent"');
-    expect(html).toContain('name="website"');
-    expect(html).toContain('action="https://api.example/forms/s1"');
+    for (const type of ["form", "form_inline"]) {
+      const html = renderBlock(createBlock(type), publish);
+      expect(html).toContain('name="_consent"');
+      expect(html).toContain('name="website"');
+      expect(html).toContain('action="https://api.example/forms/s1"');
+    }
+  });
+
+  it("витрина товаров и товарные блоки рендерят кнопки добавления в корзину", () => {
+    for (const type of ["catalog", "product_card", "product_list", "pricing_plans"]) {
+      const html = renderBlock(createBlock(type), publish);
+      expect(html, type).toContain("sb-add-cart-btn");
+    }
+    expect(renderBlock(createBlock("cart_banner"), publish)).toContain("sb-cart-toggle");
+  });
+
+  it("в каждой категории библиотеки блоков есть минимум 2 модуля", () => {
+    for (const cat of CATEGORIES) {
+      const count = BLOCKS.filter((b) => b.category === cat.id).length;
+      expect(count, cat.id).toBeGreaterThanOrEqual(2);
+    }
   });
 });
 
 describe("страница целиком", () => {
+  it("без товарных блоков не добавляет значок корзины и HTML-панель заказа", () => {
+    const html = renderPage({
+      siteName: "Обычный сайт",
+      siteId: "s1",
+      pageTitle: "Главная",
+      blocks: [createBlock("header"), createBlock("hero"), createBlock("footer")],
+      cssHref: "styles.css",
+      formEndpoint: "https://api.example/forms",
+    });
+    expect(html).not.toContain("sb-header-cart");
+    expect(html).not.toContain("sb-cart-drawer-overlay");
+    expect(html).not.toContain("<script>");
+  });
+
+  it("с товарным блоком автоматически включает иконку корзины и скрытые оверлеи заказа", () => {
+    const html = renderPage({
+      siteName: "Магазин",
+      siteId: "s1",
+      pageTitle: "Главная",
+      blocks: [createBlock("header"), createBlock("product_card"), createBlock("footer")],
+      cssHref: "styles.css",
+      formEndpoint: "https://api.example/forms",
+    });
+    expect(html).toContain("sb-header-cart");
+    expect(html).toContain('id="sb-cart-drawer-overlay" aria-hidden="true" style="display:none"');
+    expect(html).toContain('id="sb-product-modal-overlay" aria-hidden="true" style="display:none"');
+    expect(html).toContain('id="sb-cart-toast" role="status" aria-live="polite" style="display:none"');
+  });
+
   it("формирует HTML5-документ с title и description", () => {
     const html = renderPage({
       siteName: "Салон «Лотос»",

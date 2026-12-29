@@ -31,16 +31,172 @@
   @if (tab() === 'style') {
     @if (store.theme(); as t) {
       <div class="body">
-        <p class="muted small">Настройки применяются ко всем блокам сайта.</p>
-        <div class="colors">
-          <label>Основной цвет <input type="color" [value]="t.primary" (input)="setTheme('primary', val($event))" /></label>
-          <label>Текст <input type="color" [value]="t.text" (input)="setTheme('text', val($event))" /></label>
-          <label>Фон <input type="color" [value]="t.background" (input)="setTheme('background', val($event))" /></label>
-          <label>Фон разделов <input type="color" [value]="t.surface" (input)="setTheme('surface', val($event))" /></label>
+        <div class="section-title">Готовые палитры</div>
+        <p class="muted small">Гармоничные бизнес-цвета в 1 клик для вашего направления.</p>
+        <div class="palette-grid">
+          @for (p of palettes; track p.id) {
+            <button
+              type="button"
+              class="palette-card"
+              [class.active]="activePaletteId() === p.id"
+              (click)="applyPalette(p)"
+              [title]="p.name"
+            >
+              <div class="palette-swatches">
+                <span class="palette-dot" [style.background-color]="p.primary"></span>
+                <span class="palette-dot" [style.background-color]="p.text"></span>
+                <span class="palette-dot" [style.background-color]="p.background"></span>
+                <span class="palette-dot" [style.background-color]="p.surface"></span>
+              </div>
+              <span class="palette-label">{{ p.name }}</span>
+            </button>
+          }
         </div>
+
+        <div class="section-title">Настройка цветов</div>
+        <div class="color-controls">
+          <!-- Основной цвет -->
+          <div class="color-control-group">
+            <span class="color-control-label">Основной цвет (кнопки, акценты)</span>
+            <div class="color-input-row">
+              <input
+                type="color"
+                class="color-picker-input"
+                [value]="t.primary"
+                (input)="setTheme('primary', val($event))"
+                title="Выбрать цвет"
+              />
+              <input
+                type="text"
+                class="color-hex-input"
+                [value]="t.primary"
+                (change)="updateColor('primary', val($event))"
+                placeholder="#000000"
+                maxlength="9"
+              />
+            </div>
+            <div class="color-swatches-row">
+              @for (s of swatches; track s) {
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  [style.background-color]="s"
+                  [class.selected]="(t.primary || '').toLowerCase() === s.toLowerCase()"
+                  (click)="setTheme('primary', s)"
+                  [title]="s"
+                ></button>
+              }
+            </div>
+          </div>
+
+          <!-- Текст -->
+          <div class="color-control-group">
+            <span class="color-control-label">Цвет текста</span>
+            <div class="color-input-row">
+              <input
+                type="color"
+                class="color-picker-input"
+                [value]="t.text || '#0f172a'"
+                (input)="setTheme('text', val($event))"
+                title="Выбрать цвет"
+              />
+              <input
+                type="text"
+                class="color-hex-input"
+                [value]="t.text || ''"
+                (change)="updateColor('text', val($event))"
+                placeholder="#000000"
+                maxlength="9"
+              />
+            </div>
+            <div class="color-swatches-row">
+              @for (s of swatches; track s) {
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  [style.background-color]="s"
+                  [class.selected]="(t.text || '').toLowerCase() === s.toLowerCase()"
+                  (click)="setTheme('text', s)"
+                  [title]="s"
+                ></button>
+              }
+            </div>
+          </div>
+
+          <!-- Фон страницы -->
+          <div class="color-control-group">
+            <span class="color-control-label">Фон страницы</span>
+            <div class="color-input-row">
+              <input
+                type="color"
+                class="color-picker-input"
+                [value]="t.background || '#ffffff'"
+                (input)="setTheme('background', val($event))"
+                title="Выбрать цвет"
+              />
+              <input
+                type="text"
+                class="color-hex-input"
+                [value]="t.background || ''"
+                (change)="updateColor('background', val($event))"
+                placeholder="#000000"
+                maxlength="9"
+              />
+            </div>
+            <div class="color-swatches-row">
+              @for (s of swatches; track s) {
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  [style.background-color]="s"
+                  [class.selected]="(t.background || '').toLowerCase() === s.toLowerCase()"
+                  (click)="setTheme('background', s)"
+                  [title]="s"
+                ></button>
+              }
+            </div>
+          </div>
+
+          <!-- Фон разделов -->
+          <div class="color-control-group">
+            <span class="color-control-label">Фон разделов и карточек</span>
+            <div class="color-input-row">
+              <input
+                type="color"
+                class="color-picker-input"
+                [value]="t.surface || '#f8fafc'"
+                (input)="setTheme('surface', val($event))"
+                title="Выбрать цвет"
+              />
+              <input
+                type="text"
+                class="color-hex-input"
+                [value]="t.surface || ''"
+                (change)="updateColor('surface', val($event))"
+                placeholder="#000000"
+                maxlength="9"
+              />
+            </div>
+            <div class="color-swatches-row">
+              @for (s of swatches; track s) {
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  [style.background-color]="s"
+                  [class.selected]="(t.surface || '').toLowerCase() === s.toLowerCase()"
+                  (click)="setTheme('surface', s)"
+                  [title]="s"
+                ></button>
+              }
+            </div>
+          </div>
+        </div>
+
         @for (w of contrast(); track w) {
           <div class="warning" role="status">⚠ {{ w }}</div>
         }
+
+        <div class="section-title">Типографика и форма</div>
         <label class="row">
           <span>Шрифт</span>
           <select (change)="setTheme('font', $any(val($event)))">
@@ -75,11 +231,11 @@
         <h4>Поисковые системы (SEO)</h4>
         <label class="row">
           <span>Title <span class="muted">(до 70 символов)</span></span>
-          <input name="seoTitle" maxlength="70" [value]="p.seo.title ?? ''" />
+          <input name="seoTitle" maxlength="70" [value]="p.seo?.title ?? ''" />
         </label>
         <label class="row">
           <span>Description <span class="muted">(до 160 символов)</span></span>
-          <textarea name="seoDescription" rows="3" maxlength="160" [value]="p.seo.description ?? ''"></textarea>
+          <textarea name="seoDescription" rows="3" maxlength="160" [value]="p.seo?.description ?? ''"></textarea>
         </label>
         <button class="btn btn-primary" type="submit">Сохранить</button>
         @if (pageMessage(); as m) {

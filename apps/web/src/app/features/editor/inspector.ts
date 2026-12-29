@@ -1,5 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FONT_STACKS, contrastRatio, getBlockDef, resolveProps, type SiteTheme } from '@siteblocks/blocks';
+import {
+  FONT_STACKS,
+  contrastRatio,
+  getBlockDef,
+  resolveProps,
+  type SiteTheme,
+} from '@siteblocks/blocks';
+import { COLOR_PALETTES, COLOR_SWATCHES, type ColorPalette } from './color-palettes';
 import { readApiError } from '../../core/auth.service';
 import { SitesApi } from '../../core/sites.api';
 import { EditorStore } from './editor-store';
@@ -31,11 +38,25 @@ export class Inspector {
   });
 
   protected readonly fonts = Object.entries(FONT_STACKS).map(([value, f]) => ({ value, label: f.label }));
+  protected readonly palettes = COLOR_PALETTES;
+  protected readonly swatches = COLOR_SWATCHES;
+
+  protected readonly activePaletteId = computed(() => {
+    const t = this.store.theme();
+    if (!t) return null;
+    const match = this.palettes.find(
+      (p) =>
+        p.primary.toLowerCase() === (t.primary || '').toLowerCase() &&
+        p.background.toLowerCase() === (t.background || '').toLowerCase() &&
+        p.surface.toLowerCase() === (t.surface || '').toLowerCase(),
+    );
+    return match?.id ?? null;
+  });
 
   /** FR4-3: предупреждаем, если контраст текста и фона ниже 4,5:1 (WCAG AA). */
   protected readonly contrast = computed(() => {
     const t = this.store.theme();
-    if (!t) return [];
+    if (!t || !t.text || !t.background || !t.primary) return [];
     const warnings: string[] = [];
     const textBg = contrastRatio(t.text, t.background);
     if (textBg < 4.5) warnings.push(`Текст на фоне: контраст ${textBg}:1 — меньше 4,5:1`);
@@ -51,6 +72,23 @@ export class Inspector {
 
   protected setTheme<K extends keyof SiteTheme>(key: K, value: SiteTheme[K]): void {
     this.store.updateTheme({ [key]: value } as Partial<SiteTheme>);
+  }
+
+  protected applyPalette(p: ColorPalette): void {
+    this.store.updateTheme({
+      primary: p.primary,
+      text: p.text,
+      background: p.background,
+      surface: p.surface,
+    });
+  }
+
+  protected updateColor(key: 'primary' | 'text' | 'background' | 'surface', hex: string): void {
+    let clean = hex.trim();
+    if (!clean.startsWith('#')) clean = '#' + clean;
+    if (/^#[0-9a-fA-F]{3,8}$/.test(clean)) {
+      this.setTheme(key, clean);
+    }
   }
 
   protected val(e: Event): string {

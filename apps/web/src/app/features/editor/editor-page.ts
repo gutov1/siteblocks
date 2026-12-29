@@ -1,5 +1,6 @@
-import { Component, HostListener, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { getBlockDef, resolveProps } from '@siteblocks/blocks';
 import { readApiError } from '../../core/auth.service';
 import { publishedSiteUrl } from '../../core/config';
 import { PublishApi, type PublishCheck } from '../../core/publish.api';
@@ -7,6 +8,7 @@ import { SitesApi } from '../../core/sites.api';
 import { BlockPalette } from './block-palette';
 import { EditorCanvas } from './editor-canvas';
 import { EditorStore, type Device } from './editor-store';
+import { FieldEditor, type FieldChange } from './field-editor';
 import { Inspector } from './inspector';
 import { PagesPanel } from './pages-panel';
 import { VersionsDialog } from './versions-dialog';
@@ -27,7 +29,7 @@ const SAVE_LABEL = {
  */
 @Component({
   selector: 'app-editor-page',
-  imports: [RouterLink, BlockPalette, EditorCanvas, Inspector, PagesPanel, VersionsDialog],
+  imports: [RouterLink, BlockPalette, EditorCanvas, Inspector, PagesPanel, VersionsDialog, FieldEditor],
   providers: [EditorStore],
   templateUrl: './editor-page.html',
   styleUrl: './editor-page.css',
@@ -40,7 +42,7 @@ export class EditorPage {
   /** Параметр маршрута :siteId приходит как input благодаря withComponentInputBinding() в app.config.ts */
   readonly siteId = input.required<string>();
 
-  protected readonly leftTab = signal<'blocks' | 'pages'>('blocks');
+  protected readonly leftTab = signal<'blocks' | 'pages' | 'style'>('blocks');
   protected readonly loadError = signal<string | null>(null);
   protected readonly saveLabel = computed(() => SAVE_LABEL[this.store.saveStatus()]);
   protected readonly devices: { id: Device; label: string; icon: string }[] = [
@@ -53,16 +55,59 @@ export class EditorPage {
   protected readonly publishResult = signal<{ url?: string; error?: string; checks: PublishCheck[] } | null>(null);
   protected readonly versionsOpen = signal(false);
 
+  protected readonly selectedBlockDef = computed(() => {
+    const b = this.store.selected();
+    return b ? getBlockDef(b.type) : null;
+  });
+
+  protected readonly selectedBlockProps = computed(() => {
+    const b = this.store.selected();
+    return b ? resolveProps(b) : {};
+  });
+
   constructor() {
-    // effect выполняется при первом запуске и каждый раз, когда меняется прочитанный в нем сигнал (siteId)
     effect(() => {
       const id = this.siteId();
+      untracked(() => {
+        void this.loadSite(id);
+      });
+    }, { allowSignalWrites: true });
+
+    effect(() => {
+      if (this.store.libraryOpen()) {
+        this.leftTab.set('blocks');
+      }
+    }, { allowSignalWrites: true });
+  }
+
+  private async loadSite(id: string): Promise<void> {
+    try {
       this.loadError.set(null);
-      this.sites
-        .get(id)
-        .then((site) => this.store.load(site))
-        .catch((err) => this.loadError.set(readApiError(err).message));
-    });
+      const site = await this.sites.get(id);
+      this.store.load(site);
+    } catch (err) {
+      this.loadError.set(readApiError(err).message);
+    }
+  }
+
+  protected onFieldChanged(blockId: string, change: FieldChange): void {
+    this.store.updateField(blockId, change.path, change.value);
+  }
+
+  protected setBlockBg(blockId: string, bg: string): void {
+    this.store.updateBlockStyles(blockId, { customBg: bg.trim() || undefined });
+  }
+
+  protected setBlockTextColor(blockId: string, color: string): void {
+    this.store.updateBlockStyles(blockId, { customTextColor: color.trim() || undefined });
+  }
+
+  protected setBlockPadding(blockId: string, key: 'paddingTop' | 'paddingBottom', val: number): void {
+    this.store.updateBlockStyles(blockId, { [key]: val });
+  }
+
+  protected saveAndKeep(): void {
+    void this.store.flush();
   }
 
   /** Горячие клавиши (FR3-5): Ctrl/⌘+Z — отменить, Ctrl/⌘+Shift+Z или Ctrl+Y — повторить, Delete — удалить блок. */
@@ -82,7 +127,8 @@ export class EditorPage {
       e.preventDefault();
       this.store.remove(this.store.selectedId()!);
     } else if (e.key === 'Escape' && !typing) {
-      this.store.selectedId.set(null);
+      this.store.closeBlockEdit();
+      this.store.closeLibrary();
     }
   }
 

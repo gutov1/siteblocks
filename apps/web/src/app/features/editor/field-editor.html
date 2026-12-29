@@ -55,9 +55,9 @@
     <div class="fe list">
       <span>{{ f.label }}</span>
       @for (item of items(); track $index; let i = $index; let first = $first; let last = $last) {
-        <details class="item" [open]="items().length <= 3">
+        <details class="item" [open]="items().length <= 3 || (items().length <= 5 && i === 0)">
           <summary>
-            <span class="item-title">{{ str(item[f.itemFields?.[0]?.key ?? '']) || 'Элемент ' + (i + 1) }}</span>
+            <span class="item-title">{{ itemTitle(item, f, i) }}</span>
             <span class="item-actions">
               <button type="button" title="Выше" [disabled]="first" (click)="$event.preventDefault(); moveItem(i, -1)">↑</button>
               <button type="button" title="Ниже" [disabled]="last" (click)="$event.preventDefault(); moveItem(i, 1)">↓</button>

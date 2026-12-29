@@ -50,7 +50,7 @@ export function checkSite(pages: CheckPage[]): PublishCheck[] {
       if (!def) continue;
       const props = resolveProps(block);
 
-      if (block.type === "form" && !(Array.isArray(props["fields"]) && props["fields"].length)) {
+      if ((block.type === "form" || block.type === "form_inline") && !(Array.isArray(props["fields"]) && props["fields"].length)) {
         checks.push({ level: "error", page: name, message: `в блоке «${def.title}» нет ни одного поля` });
       }
 

@@ -39,7 +39,7 @@ export function createFormsService(deps: { prisma: PrismaClient; sites: SitesSer
   async function findFormBlock(siteId: string, blockId: string) {
     const pages = await prisma.page.findMany({ where: { siteId }, select: { id: true, content: true } });
     for (const page of pages) {
-      const block = (page.content as unknown as Block[]).find((b) => b.id === blockId && b.type === "form");
+      const block = (page.content as unknown as Block[]).find((b) => b.id === blockId && (b.type === "form" || b.type === "form_inline"));
       if (block) return { pageId: page.id, props: resolveProps(block) };
     }
     return null;
@@ -91,6 +91,102 @@ export function createFormsService(deps: { prisma: PrismaClient; sites: SitesSer
     return "ok";
   }
 
+  /**
+   * Оформление онлайн-заказа с витрины товаров (каталога).
+   * Сохраняет заказ со статусом «Ожидает оплаты» и возвращает id заказа.
+   */
+  async function createOrder(siteId: string, body: Record<string, unknown>, ip: string) {
+    const site = await prisma.site.findFirst({ where: { id: siteId, status: { not: "deleted" } }, include: { user: true } });
+    if (!site) throw notFound("Сайт");
+    if (rateLimited(`${ip}:${siteId}`)) throw new HttpError(429, "Слишком много запросов. Попробуйте через минуту");
+
+    const blockId = String(body["_block"] ?? "catalog");
+    const productName = String(body["product_name"] ?? "").trim() || "Товар";
+    const productPrice = String(body["product_price"] ?? "").trim() || "0 ₽";
+    const customerName = String(body["customer_name"] ?? "").trim();
+    const customerPhone = String(body["customer_phone"] ?? "").trim();
+    const customerAddress = String(body["customer_address"] ?? "").trim();
+    const customerDelivery = String(body["customer_delivery"] ?? "").trim() || "Курьерская доставка";
+    const customerPromocode = String(body["customer_promocode"] ?? "").trim();
+
+    if (!customerName) throw new HttpError(400, "Укажите ваше имя");
+    if (!customerPhone) throw new HttpError(400, "Укажите контактный телефон");
+
+    const pages = await prisma.page.findMany({ where: { siteId }, select: { id: true, content: true } });
+    let pageId: string | null = pages[0]?.id ?? null;
+    for (const page of pages) {
+      const block = (page.content as unknown as Block[]).find((b) => b.id === blockId);
+      if (block) {
+        pageId = page.id;
+        break;
+      }
+    }
+
+    const submission = await prisma.formSubmission.create({
+      data: {
+        siteId,
+        pageId,
+        formBlockId: blockId,
+        data: {
+          "Тип": "Онлайн-заказ",
+          "Товар": productName,
+          "Сумма": productPrice,
+          "Статус": "Ожидает оплаты",
+          "Покупатель": customerName,
+          "Телефон": customerPhone,
+          "Способ получения": customerDelivery,
+          "Адрес / Комментарий": customerAddress || (customerDelivery === "Самовывоз" ? "Самовывоз" : "Курьерская доставка"),
+          ...(customerPromocode ? { "Промокод": customerPromocode } : {}),
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    return { orderId: submission.id, site };
+  }
+
+  async function getOrder(orderId: string) {
+    const submission = await prisma.formSubmission.findUnique({
+      where: { id: orderId },
+      include: { site: true },
+    });
+    if (!submission) throw notFound("Заказ");
+    return submission;
+  }
+
+  async function confirmOrderPayment(orderId: string, method = "Банковская карта") {
+    const submission = await prisma.formSubmission.findUnique({
+      where: { id: orderId },
+      include: { site: { include: { user: true } } },
+    });
+    if (!submission) throw notFound("Заказ");
+    const existingData = (submission.data ?? {}) as Record<string, string>;
+    const updatedData: Record<string, string> = {
+      ...existingData,
+      "Статус": "Оплачено",
+      "Способ оплаты": method,
+      "Оплачено в": new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }),
+    };
+
+    await prisma.formSubmission.update({
+      where: { id: orderId },
+      data: { data: updatedData as Prisma.InputJsonValue },
+    });
+
+    // Уведомление владельцу сайта о полученной оплате
+    const site = submission.site;
+    const settings = (site.settings ?? {}) as { notifications?: SiteNotifications };
+    const text = `💰 Поступила онлайн-оплата заказа!\nСайт: «${site.name}»\nТовар: ${updatedData["Товар"] || "—"}\nСумма: ${updatedData["Сумма"] || "—"}\nПокупатель: ${updatedData["Покупатель"] || "—"} (${updatedData["Телефон"] || "—"})\nСпособ оплаты: ${method}`;
+    const tasks: Promise<void>[] = [notifier.email(settings.notifications?.email || site.user.email, `Оплата заказа: ${updatedData["Товар"]}`, text)];
+    const chatId = settings.notifications?.telegramChatId;
+    if (chatId) {
+      const plan = await getActivePlan(prisma, site.userId);
+      if (plan.code !== "start") tasks.push(notifier.telegram(chatId, text));
+    }
+    await Promise.allSettled(tasks).then((r) => r.forEach((x) => x.status === "rejected" && deps.log?.(String(x.reason))));
+
+    return { submission, site, data: updatedData };
+  }
+
   /** UC-11, FR11-1: заявки сайта с фильтром по периоду и форме. */
   async function list(userId: string, siteId: string, filter: { from?: Date; to?: Date; form?: string }) {
     await sites.getOwnedSite(userId, siteId);
@@ -127,7 +223,7 @@ export function createFormsService(deps: { prisma: PrismaClient; sites: SitesSer
     return "﻿" + lines.join("\r\n") + "\r\n";
   }
 
-  return { submit, list, csv };
+  return { submit, createOrder, getOrder, confirmOrderPayment, list, csv };
 }
 
 export type FormsService = ReturnType<typeof createFormsService>;

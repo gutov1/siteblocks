@@ -4,8 +4,11 @@
 
     <main class="content">
       <div class="page-head">
-        <h1>Мои сайты</h1>
-        <button class="btn btn-primary" type="button" (click)="creating.set(true)">+ Создать сайт</button>
+        <div>
+          <h1>Мои сайты</h1>
+          <p class="muted head-sub">Сайты для бизнеса с витриной товаров, каталогом и онлайн-оплатой</p>
+        </div>
+        <button class="btn btn-primary btn-head" type="button" (click)="creating.set(true)">+ Создать сайт</button>
       </div>
 
       @if (error()) {
@@ -19,13 +22,16 @@
               <article class="site-card">
                 <a class="site-main" [routerLink]="['/sites', s.id, 'edit']">
                   <div class="site-icon" aria-hidden="true">{{ s.name.charAt(0).toUpperCase() }}</div>
-                  <div>
+                  <div class="site-info">
                     <h2>{{ s.name }}</h2>
                     <div class="muted small">{{ s.subdomain }} · страниц: {{ s.pagesCount }}</div>
                   </div>
                 </a>
                 <div class="site-meta">
-                  <span class="status" [class]="'status ' + s.status">{{ statusLabel[s.status] }}</span>
+                  <span class="status" [class]="'status ' + s.status">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{ statusLabel[s.status] }}
+                  </span>
                   <span class="muted small">изменен {{ s.updatedAt | date: 'dd.MM.yyyy HH:mm' }}</span>
                 </div>
                 <div class="site-actions">
@@ -33,19 +39,26 @@
                   @if (s.status === 'published') {
                     <a class="btn btn-ghost" [href]="siteUrl(s.subdomain)" target="_blank" rel="noopener">Открыть сайт ↗</a>
                   }
-                  <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'submissions']">Заявки</a>
+                  <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'submissions']">Заказы и заявки</a>
                   <a class="btn btn-ghost" [routerLink]="['/sites', s.id, 'settings']">Настройки</a>
                   <button class="btn btn-ghost danger" type="button" (click)="remove(s)">Удалить</button>
                 </div>
               </article>
             }
           </div>
-          <p class="muted small">На тарифе «{{ u.plan.name }}» доступно сайтов: {{ siteLimit() }}.</p>
+          <p class="muted small quota-info">На тарифе «{{ u.plan.name }}» доступно сайтов: {{ siteLimit() }}.</p>
         } @else {
           <div class="empty-state">
-            <div class="empty-icon" aria-hidden="true">▦</div>
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="3" width="8" height="8" rx="2.5" fill="currentColor" fill-opacity="0.9" />
+                <rect x="13" y="3" width="8" height="8" rx="2.5" fill="currentColor" fill-opacity="0.6" />
+                <rect x="3" y="13" width="8" height="8" rx="2.5" fill="currentColor" fill-opacity="0.6" />
+                <rect x="13" y="13" width="8" height="8" rx="2.5" fill="currentColor" />
+              </svg>
+            </div>
             <h2>У вас пока нет сайтов</h2>
-            <p class="muted">Создайте первый сайт из шаблона и соберите его из блоков. На вашем тарифе доступно сайтов: {{ siteLimit() }}.</p>
+            <p class="muted">Создайте сайт для вашего бизнеса (магазин одежды, кофейня, ритейл или услуги) из шаблона с каталогом товаров и приёмом онлайн-оплаты. На вашем тарифе доступно сайтов: {{ siteLimit() }}.</p>
             <button class="btn btn-primary" type="button" (click)="creating.set(true)">Создать сайт</button>
           </div>
         }
